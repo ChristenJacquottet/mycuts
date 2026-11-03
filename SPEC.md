@@ -191,9 +191,11 @@ Preserve clear interfaces for future additions without building empty services o
 
 Working template identifier: `desk.plywood.fixed.v1`.
 
-The first family should use a small number of flat panels, one selected joint/hardware strategy, and a visibly intentional design. A fixed-height structure is the default reference. If the founder's desk requires height adjustment, use an established purchased frame and treat the desktop-to-frame interface as a separate template variant with its own constraints.
+The first family should use a small number of flat panels, one selected joint/hardware strategy, and a visibly intentional design. Its geometry, parameters, and hardware vocabulary come from the existing founder design described in §4.5, not from an invented starting point.
 
-A monitor riser or small shelf may serve as a lower-cost companion example, reusing the same material and fabrication conventions. Do not let it delay the desk.
+A fixed-height structure is the reference. The founder's own design already sits on a purchased frame, so the desktop-to-frame interface is the first declared template variant rather than a hypothetical one; it carries its own constraints and its own qualification, and it does not block the fixed-height reference.
+
+A monitor riser or small shelf may serve as a lower-cost companion example, reusing the same material and fabrication conventions. It comes after the desk. Fit coupons under P2-01 are the cheap rehearsal for stock variation, tooling, and joint fit, and they are what Phase 2 starts with.
 
 ### 4.2 Initial configuration fields
 
@@ -226,7 +228,55 @@ The repository must not advertise any dimensions as safe or orderable merely bec
 
 Precious Plastic documents recycled sheet production and CNC/woodworking processing [S08]. This supports investigating that route; it does not make recycled plastic interchangeable with plywood.
 
-### 4.5 Modular accessory interface
+### 4.5 Reference geometry source
+
+The reference family is derived from an existing founder design rather than invented: the
+`transformer-desk-windows` FreeCAD project, a spreadsheet-driven parametric model with geometry
+checks, a store cut list, TechDraw sheets, and a costed bill of materials. It is the input to
+P0-01, P0-02, and P0-03, and it replaces the placeholder joint strategy that §29.5 previously
+authorized an agent to propose.
+
+**What carries into the template**
+
+- A flat-panel construction in 18 mm sheet, nine unique part definitions across two sheets, with
+  no joinery machined into the panels.
+- A hardware vocabulary of corner braces, through bolts with washers and locknuts, short wood
+  screws with glue, and a solid wood ledge cleat.
+- A parameter vocabulary with units and provenance already attached: overall width with a stated
+  hard maximum, depth, measured sheet thickness, running gaps, equipment envelopes, VESA pattern
+  and spacer, load-spreading rail geometry, and frame reference dimensions.
+- The convention that a nominal thickness is not a measured one, and that a placeholder envelope
+  is labeled as such rather than presented as a selected product.
+
+**What does not carry into the first template**
+
+The transforming mechanism: the hinged lid and apron, the continuous hinge, the gas springs, the
+strut studs, and the lock-open supports. §3.3 defers custom lifting mechanisms and §2.4 excludes
+safety-critical assemblies, and this mechanism is both. Its own verification record leaves the
+hinge capacity, the gas spring force curve, and the physical lock-open supports unresolved, and
+reports a hand force at full open that makes positive lock-open hardware a safety requirement
+rather than a convenience.
+
+The mechanism remains the founder's personal build and the most credible candidate for a later
+template variant. It is not what the first qualification effort should attempt.
+
+### 4.6 Reference family composition
+
+| Part | Quantity | Role |
+| --- | --- | --- |
+| Working floor | 1 | Main horizontal surface |
+| Fixed back | 1 | Rear closure and stiffener |
+| Fixed sides | 2 | End closure and load path |
+| Fixed ledge | 1 | Rear support, cleat-backed |
+| Load-spreading rails | 2 | Equipment mounting, VESA pattern |
+| Stud doublers | 4 | Local reinforcement at fixings |
+
+The static subset above is the Phase 1 and Phase 2 reference. Panels are butt-jointed and
+mechanically fastened, so the joint module in §29.5 has a real candidate to implement rather than
+an invented one. Measured stock thickness remains a required unknown per §9.2 until stock is in
+hand.
+
+### 4.7 Modular accessory interface
 
 Define one versioned attachment interface after the initial desk's engineering review. It may specify mounting locations, keep-out zones, hardware, allowable accessory envelopes, and the tested use conditions.
 
@@ -1974,7 +2024,7 @@ Published galleries must not accidentally publish private design history or cust
 | Brand and final repository name | Use working name until chosen and checked | Public launch |
 | Exact desk construction and joint | Review alternatives with fabricator/designer; a software placeholder is in force per §29.5 | Phase 0/2 |
 | Fixed-height versus purchased-frame first build | Fixed-height reference; choose purchased frame if essential to actual use case | Phase 0 |
-| Founder's own desk versus a neutral reference build | Unresolved; §2.1 requires separating the founder's features from the minimum product | Before P2-02 |
+| Founder's own desk versus a neutral reference build | Resolved 2026-11-02: static carcass is the reference, the transforming mechanism is a personal build, per §4.5 | Done |
 | Actual material/finish/hardware | Quote and test specific profiles | Phase 2 |
 | Qualified parameter/load envelope | Establish through appropriate review and evidence | Before any paid configuration |
 | Customer price range | Compare actual complete quotes with buying behavior | Phase 4 |
@@ -2089,8 +2139,8 @@ Where an interim default is given, the agent proceeds on that default, records i
 
 | Decision | Blocks | Status for software work |
 | --- | --- | --- |
-| Reference template identity and joint system | P1-04 to P1-08 | Agent proposes a candidate under the conditions in §29.5 |
-| Fixed height versus purchased frame | Template parameter schema | Fixed height, per §28.3 |
+| Reference template identity and joint system | P1-04 to P1-08 | Decided: ported from the founder's existing design, per §4.5 and §29.5 |
+| Fixed height versus purchased frame | Template parameter schema | Decided: fixed-height reference, frame interface as first variant, per §29.5 |
 | Measured stock thickness and material properties | Qualification envelope, thickness-sensitive fits | Blocked; software represents them as required unknowns per §9.2 |
 | Whether the hosted MVP includes the conversational agent | P3-04, `apps/agent` | Included, on Pi Durable; see §29.5 and ADR-013 |
 | Hosted persistence, auth, storage, and queue stack | P3-01, P3-02 | Pending founder decision; not a Phase 1 concern |
@@ -2110,23 +2160,34 @@ Decisions resolved outside this specification are recorded here with their date 
 | 2026-11-02 | The authorized unattended run ends at the Phase 1 gate in §26.3 | Phase 3 work, hosted adapters, and the web workspace are not started by that run |
 | 2026-11-02 | The hosted MVP includes the conversational agent, built on Pi Durable | P3-04 stays on the Phase 3 critical path; ADR-013 records the decision and its mitigations |
 | 2026-11-02 | The software license is Apache-2.0 | `LICENSE` and `NOTICE` are written in P1-01 and a dependency license inventory runs in CI |
+| 2026-11-02 | The reference family derives from the founder's existing `transformer-desk-windows` FreeCAD project | §4.5 and §4.6 record what carries over; the agent no longer proposes a joint strategy |
+| 2026-11-02 | The first physical build is the static carcass subset, not the transforming mechanism | The mechanism stays the founder's personal build and a candidate later variant, per §4.5 |
+| 2026-11-02 | The reference template is fixed height; the purchased-frame interface is the first declared variant | The founder's design already assumes a frame, so the variant is scoped rather than hypothetical |
+| 2026-11-02 | Phase 2 starts with fit coupons, then the desk; the monitor riser comes later | Confirms §4.1; the riser is not a prerequisite |
 
-**Conditions on the proposed joint strategy**
+**Conditions on the joint strategy**
 
-The agent is choosing a placeholder that lets the compiler be built and verified. It is not
-designing furniture, and the choice carries no engineering authority.
+Superseded on 2026-11-02. The agent no longer proposes a joint: it ports the candidate strategy
+recorded in §4.5 from the founder's existing design. Porting is not approval, so the following
+still bind.
 
-1. Record the candidate in an ADR naming the alternatives considered, what the choice assumes
-   about stock thickness, fastener engagement, and tooling, and what would invalidate it.
-2. Implement it behind one named joint module with a declared interface, so replacing it after
-   P0-02 changes that module and the template manifest, not the compiler.
+1. Record the ported strategy in an ADR stating what it assumes about measured stock thickness,
+   fastener engagement, and tooling, and what observation would invalidate it. Name anything the
+   source project itself left unresolved rather than silently resolving it.
+2. Implement it behind one named joint module with a declared interface, so a change after P0-02
+   touches that module and the template manifest, not the compiler.
 3. Set the template's qualification status to `unqualified` with an empty orderable parameter
-   domain, per §4.3. Every artifact the build emits says so.
+   domain, per §4.3. Every artifact the build emits says so. The source project's own geometry
+   check is explicitly not a structural certification, and that status does not improve by being
+   re-encoded in a different tool.
 4. Derive required holes and fittings from the joint definition, per §9.4. Do not hand-place
    low-level features, or the swap in condition 2 becomes a rewrite.
 5. Stop before physical commitment. No coupon is cut and no stock is bought until the founder
    and an experienced furniture professional have reviewed the ADR. The agent cannot do this
    step and must record it as a blocker when P2-01 becomes the next action.
+6. Carry over the source project's unresolved items as required unknowns, not as defaults.
+   Measured sheet thickness, equipment envelopes and weights, VESA engagement, and frame
+   attachment are unknown until measured, per §9.2.
 
 **Conditions on the Pi Durable integration**
 

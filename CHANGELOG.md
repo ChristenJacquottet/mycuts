@@ -21,8 +21,14 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
 
 - The software license is Apache-2.0.
 - The hosted MVP includes the conversational agent, built on Pi Durable (ADR-013).
-- The implementation agent proposes a candidate joint strategy, behind a swappable module and
-  subject to founder and professional review before anything physical is committed.
 - The authorized unattended run ends at the Phase 1 gate.
+- The reference family derives from the founder's existing transformer-desk FreeCAD design
+  (ADR-014), superseding the earlier decision to let the agent propose a joint strategy. The
+  joint is ported, behind a swappable module, and still subject to founder and professional
+  review before anything physical is committed.
+- The first physical build is the static carcass. The transforming mechanism is deferred as a
+  custom lifting mechanism under §3.3 and a safety-critical assembly under §2.4.
+- The reference template is fixed height; the purchased-frame interface is the first declared
+  variant. Phase 2 starts with fit coupons, then the desk.
 
 Nothing is implemented yet. No template is qualified, and no configuration is orderable.

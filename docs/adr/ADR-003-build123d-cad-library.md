@@ -24,6 +24,10 @@ container image digest that was tested.
 - DXF fidelity, particularly arcs versus densified polylines and layer semantics for machining
   operations, is the known risk and is what P0-03 must prove with a real shop.
 
+- The reference geometry originates in FreeCAD per ADR-014. That model is a source to port, not
+  a runtime dependency: the compiler keeps a headless kernel with no GUI requirement, which is
+  what makes the container worker in ADR-011 and the isolation rules in §19.3 possible.
+
 ## Revisit when
 
 Export fidelity or kernel stability blocks a supported workflow, or a template needs geometry

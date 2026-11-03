@@ -55,3 +55,4 @@ The observation that would make this decision wrong.
 | [011](ADR-011-hosting-split.md) | Dedicated Node and Python hosting plus a separate agent runtime | Accepted |
 | [012](ADR-012-qualification-separate-from-ci.md) | Qualification evidence is separate from CI | Accepted |
 | [013](ADR-013-pi-durable-harness.md) | Pi Durable is the conversational harness | Accepted |
+| [014](ADR-014-reference-geometry-source.md) | The reference family derives from the founder's existing desk design | Accepted |
