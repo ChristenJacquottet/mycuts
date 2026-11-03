@@ -1,0 +1,11 @@
+mycuts
+Copyright 2026 the mycuts contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The software license does not cover founder-authored CAD plans, drawings, photographs, or
+instruction assets. Their licenses are unresolved and are a release checklist item, per
+SPEC.md §24.3. The reference material under docs/reference/ is imported input, not licensed
+product.
+
+Third-party dependencies keep their own licenses. `just licenses` prints the inventory.

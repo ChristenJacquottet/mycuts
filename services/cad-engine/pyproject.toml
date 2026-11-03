@@ -1,0 +1,46 @@
+[project]
+name = "mycuts-cad-engine"
+version = "0.1.0"
+description = "mycuts CAD compiler: resolves a design revision into geometry, checks, and a manufacturing package."
+license = "Apache-2.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "build123d==0.13.0",
+    "cadquery-ocp-novtk==8.0.1.1.0",
+    "ezdxf==1.4.5",
+    "jsonschema==4.26.0",
+    "trimesh==5.2.0",
+]
+
+[dependency-groups]
+dev = [
+    "mypy==2.4.1",
+    "pytest==9.0.2",
+    "ruff==0.17.3",
+]
+
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fabrication"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+# The formatter owns line length; long prose strings in diagnostics stay readable on one line.
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["cad: builds real geometry (slower; run with just cad-test)"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src/fabrication"]
+ignore_missing_imports = true
+check_untyped_defs = true

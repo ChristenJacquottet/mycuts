@@ -1,0 +1,12 @@
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+coverage/
+# Build output from local runs. Committed fixtures live under fixtures/ and packages/*/fixtures.
+/out/
+/examples/**/builds/
+.DS_Store
