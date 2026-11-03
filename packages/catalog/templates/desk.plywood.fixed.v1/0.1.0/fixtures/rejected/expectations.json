@@ -1,0 +1,18 @@
+{
+  "width-over-source-maximum.design-spec.json": {
+    "code": "UNSUPPORTED_CONFIGURATION",
+    "field": "parameters.width"
+  },
+  "self-supporting-undesigned.design-spec.json": {
+    "code": "UNSUPPORTED_CONFIGURATION",
+    "field": "parameters.supportVariant"
+  },
+  "ledge-behind-cleat.design-spec.json": {
+    "code": "UNSUPPORTED_CONFIGURATION",
+    "field": "parameters.ledgeFrontFromBack"
+  },
+  "floor-wider-than-sheet.design-spec.json": {
+    "code": "UNSUPPORTED_CONFIGURATION",
+    "field": "parameters.depth"
+  }
+}

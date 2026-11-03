@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "solid-wood.reference.cleat-25",
+  "version": "0.1.0",
+  "name": "Solid wood cleat stock, 25 x 25 mm section (reference, species unspecified)",
+  "category": "solid-wood",
+  "grade": null,
+  "supplierReference": null,
+  "form": "linear-stock",
+  "nominalThicknessMm": 25,
+  "measuredThickness": {
+    "status": "unmeasured",
+    "acceptedRangeMm": null,
+    "note": "Section is nominal 25 x 25 mm, supplier-cut."
+  },
+  "stockSizeMm": {
+    "length": null,
+    "width": 25,
+    "basis": "Source: 'Store-cut solid wood ledge cleat, 25 x 25 x 1614 mm'. Stock length available to the supplier is unknown."
+  },
+  "density": {
+    "kgPerM3": null,
+    "basis": "Unknown: the species is unspecified."
+  },
+  "grainRestrictions": "Linear stock; grain along length.",
+  "supportedOperations": ["crosscut"],
+  "provenance": {
+    "source": "docs/reference/transformer-desk/bill-of-materials.csv; build.py LedgeCleat",
+    "note": "The supplier cuts the stock; the source rules out home ripping."
+  }
+}

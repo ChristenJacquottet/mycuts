@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "0.1.0",
+  "template": {
+    "id": "desk.plywood.fixed.v1",
+    "version": "0.1.0"
+  },
+  "units": "mm",
+  "coordinateSystem": "right-handed-z-up",
+  "parameters": {
+    "width": 1650,
+    "depth": 1300,
+    "wellHeight": 110,
+    "runningGap": 3,
+    "ledgeFrontFromBack": 130,
+    "cableOpenings": "pair-60",
+    "supportVariant": "frame-mounted",
+    "frame": {
+      "topHeightMm": null,
+      "minimumHeightMm": null,
+      "maximumDesktopMassKg": null,
+      "attachmentPattern": null
+    }
+  },
+  "materialSelection": {
+    "profileId": "plywood.reference.nominal-18",
+    "profileVersion": "0.1.0",
+    "stockThicknessMeasuredMm": null,
+    "stockBatchId": null
+  },
+  "finishSelection": {
+    "profileId": "finish.unselected",
+    "version": "0.1.0"
+  },
+  "accessories": [],
+  "equipment": [],
+  "requirements": {
+    "loadCaseSetId": null,
+    "assemblyToolPreference": "minimal",
+    "maximumPackagedPartLengthMm": null
+  }
+}

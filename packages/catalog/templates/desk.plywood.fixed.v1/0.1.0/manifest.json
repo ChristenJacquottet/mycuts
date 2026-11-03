@@ -1,0 +1,210 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "desk.plywood.fixed.v1",
+  "version": "0.1.0",
+  "name": "Fixed plywood desk carcass (static subset of the transformer desk)",
+  "summary": "Open-top carcass in sheet plywood: working floor, fixed back, two fixed sides, and a cleat-backed rear ledge, butt-jointed with face-mounted corner braces. Mounts to a separately purchased frame. Ported from the founder's transformer-desk-windows design without its lifting mechanism (ADR-014, ADR-018).",
+  "license": null,
+  "author": "Founder design (transformer-desk-windows), ported by the mycuts implementation",
+  "implementation": {
+    "engine": "mycuts-cad-engine",
+    "module": "fabrication.templates.desk_plywood_fixed_v1",
+    "version": "0.1.0"
+  },
+  "qualification": {
+    "status": "unqualified",
+    "orderableParameterDomain": {},
+    "evidence": [],
+    "testedEnvelope": null
+  },
+  "parameterSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "width",
+      "depth",
+      "wellHeight",
+      "runningGap",
+      "ledgeFrontFromBack",
+      "cableOpenings",
+      "supportVariant",
+      "frame"
+    ],
+    "properties": {
+      "width": {
+        "description": "Overall width in mm. Generation domain only; the maximum is the source design's stated hard maximum.",
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 1676.4
+      },
+      "depth": {
+        "description": "Overall depth in mm, as the source defines it: the floor and sides stop one sheet thickness plus the running gap short of it, where the excluded apron stood.",
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "wellHeight": {
+        "description": "Source 'Well': floor top to lid underside in mm. Sets the back and side heights.",
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "runningGap": {
+        "description": "Source 'Gap': wood running gap in mm, before finish.",
+        "type": "number",
+        "minimum": 0
+      },
+      "ledgeFrontFromBack": {
+        "description": "Front edge of the rear ledge, measured from the back's outer face, in mm. The source derived it from the hinge axis (HingeY).",
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "cableOpenings": {
+        "description": "Cable grommet holes through the rear ledge, as the source places them.",
+        "type": "string",
+        "enum": ["none", "pair-60"]
+      },
+      "supportVariant": {
+        "description": "Declared support interface (SPEC §4.6). Only frame-mounted is designed.",
+        "type": "string",
+        "enum": ["frame-mounted", "self-supporting"]
+      },
+      "frame": {
+        "description": "The purchased frame the carcass mounts to. Every field is a required unknown until a specific frame is measured.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["topHeightMm", "minimumHeightMm", "maximumDesktopMassKg", "attachmentPattern"],
+        "properties": {
+          "topHeightMm": {
+            "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "type": "null" }]
+          },
+          "minimumHeightMm": {
+            "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "type": "null" }]
+          },
+          "maximumDesktopMassKg": {
+            "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "type": "null" }]
+          },
+          "attachmentPattern": {
+            "description": "Not yet representable: no frame has been measured.",
+            "type": "null"
+          }
+        }
+      }
+    }
+  },
+  "parameterDefaults": {
+    "width": 1650,
+    "depth": 650,
+    "wellHeight": 110,
+    "runningGap": 3,
+    "ledgeFrontFromBack": 130,
+    "cableOpenings": "pair-60",
+    "supportVariant": "frame-mounted",
+    "frame": {
+      "topHeightMm": null,
+      "minimumHeightMm": null,
+      "maximumDesktopMassKg": null,
+      "attachmentPattern": null
+    }
+  },
+  "parameterProvenance": {
+    "width": {
+      "source": "build.py PARAMS Width",
+      "note": "1650 mm; 'Overall width; hard maximum 1676.4 mm'."
+    },
+    "depth": {
+      "source": "build.py PARAMS Depth",
+      "note": "650 mm; 'User confirmed' for the founder's room, not a supported-size claim."
+    },
+    "wellHeight": {
+      "source": "build.py PARAMS Well",
+      "note": "110 mm; 'Floor top to lid underside'. The lid is excluded; the value still sets the back and side heights."
+    },
+    "runningGap": {
+      "source": "build.py PARAMS Gap",
+      "note": "3 mm; 'Wood running gaps, before finish'."
+    },
+    "ledgeFrontFromBack": {
+      "source": "build.py PARAMS HingeY",
+      "note": "130 mm; the hinge axis set the ledge's front edge (ledge depth = HingeY - Ply). The hinge is excluded; the edge position is kept."
+    },
+    "cableOpenings": {
+      "source": "BUILD.md step 5",
+      "note": "Grommet centres x = 412.5 and 1237.5, y = 90 at width 1650; 60 mm hole saw. Positions scale as width/4 and 3*width/4, an inferred rule recorded in ADR-018."
+    },
+    "supportVariant": {
+      "source": "SPEC.md §4.6",
+      "note": "Frame-mounted is what the source provides; self-supporting is undesigned."
+    },
+    "frame": {
+      "source": "verification.json unresolved; BUILD.md step 11",
+      "note": "'Frame support/attachment and minimum height' unresolved. The source's 712 mm FrameTop is a reference envelope, not a selected frame, so it is not carried as a default."
+    }
+  },
+  "compatibleMaterials": [
+    { "id": "plywood.reference.nominal-18", "version": "0.1.0" },
+    { "id": "solid-wood.reference.cleat-25", "version": "0.1.0" }
+  ],
+  "finishes": [{ "id": "finish.unselected", "version": "0.1.0" }],
+  "hardware": [
+    { "id": "bracket.corner.38mm", "version": "0.1.0" },
+    { "id": "screw.wood.no8-half-inch", "version": "0.1.0" },
+    { "id": "screw.wood.unselected", "version": "0.1.0" },
+    { "id": "adhesive.wood-glue", "version": "0.1.0" },
+    { "id": "grommet.cable.60mm", "version": "0.1.0" },
+    { "id": "fastener.frame-attachment", "version": "0.1.0" }
+  ],
+  "jointModules": [{ "id": "joint.butt-corner-brace", "version": "0.1.0" }],
+  "requiredOperations": ["profile-cut", "drill"],
+  "specialTooling": [],
+  "fixtures": {
+    "accepted": ["fixtures/accepted/reference-development-only.design-spec.json"],
+    "rejected": [
+      "fixtures/rejected/width-over-source-maximum.design-spec.json",
+      "fixtures/rejected/self-supporting-undesigned.design-spec.json",
+      "fixtures/rejected/ledge-behind-cleat.design-spec.json",
+      "fixtures/rejected/floor-wider-than-sheet.design-spec.json"
+    ]
+  },
+  "requiredUnknowns": [
+    {
+      "unknownId": "material.measured-thickness",
+      "description": "Measured thickness of the actual sheet stock; nominal 18 mm is not a measurement.",
+      "resolvedBy": "Measuring the purchased stock (SPEC §12.4 step 3)."
+    },
+    {
+      "unknownId": "support.frame",
+      "description": "Frame attachment pattern, minimum height, top height, and permitted desktop mass.",
+      "resolvedBy": "Measuring a specific frame (SPEC §4.6)."
+    },
+    {
+      "unknownId": "hardware.bracket-pattern",
+      "description": "Corner brace hole count, hole size, and thickness, which set screw count and screw length.",
+      "resolvedBy": "Selecting an exact brace and measuring it."
+    },
+    {
+      "unknownId": "hardware.fastener-engagement",
+      "description": "Screw projection against 18 mm panels minus bracket thickness.",
+      "resolvedBy": "Bracket and screw selection plus a scrap test (BUILD.md step 4)."
+    },
+    {
+      "unknownId": "structural.review",
+      "description": "Loads, support behaviour, tipping, and racking.",
+      "resolvedBy": "Professional review and physical tests (SPEC §12.4)."
+    }
+  ],
+  "reviewConditions": [
+    "Founder and an experienced furniture professional review ADR-018 before any coupon is cut (SPEC §29.5 condition 5).",
+    "Any change to measured thickness regenerates thickness-sensitive geometry and needs supplier reconfirmation.",
+    "A managed kit needs factory-installed fittings; the ported joint drills at assembly (SPEC §13.3)."
+  ],
+  "knownLimitations": [
+    "Static carcass only: the hinged lid, apron, hinge, gas springs, strut studs, and lock-open supports are excluded (SPEC §4.5).",
+    "The load-spreading rails and stud doublers listed in SPEC §4.6 are not generated: the source mounts them to the excluded lid or to the gas-spring zones. See ADR-019.",
+    "No legs: requires a separately purchased frame. Self-supporting is undesigned (SPEC §4.6).",
+    "Brace positions are given by the source only for the side-to-floor joints; elsewhere they are marked at assembly.",
+    "No accessories or equipment envelopes are evaluated."
+  ],
+  "source": {
+    "source": "docs/reference/transformer-desk/ (build.py, store-cut-list.csv, BUILD.md, verification.json)",
+    "note": "Imported 2026-11-02 with recorded hashes. Geometry checked by the source, structure explicitly not certified."
+  }
+}

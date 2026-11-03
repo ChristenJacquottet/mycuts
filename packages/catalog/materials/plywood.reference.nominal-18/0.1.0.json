@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "plywood.reference.nominal-18",
+  "version": "0.1.0",
+  "name": "Sanded plywood, nominal 18 mm (reference, unmeasured)",
+  "category": "plywood",
+  "grade": null,
+  "supplierReference": null,
+  "form": "sheet",
+  "nominalThicknessMm": 18,
+  "measuredThickness": {
+    "status": "unmeasured",
+    "acceptedRangeMm": null,
+    "note": "The source: 'MEASURE sheet; nominal 3/4 inch is not 18 mm'. Geometry uses the nominal value until a measured value is recorded on the design."
+  },
+  "stockSizeMm": {
+    "length": 2438.4,
+    "width": 1219.2,
+    "basis": "4 x 8 ft sheet named in the source bill of materials. Usable area after edge trim is not established."
+  },
+  "density": {
+    "kgPerM3": 600,
+    "basis": "Source assumption (build.py Density, 'kg/m3 plywood assumption'). Not measured; mass estimates inherit this."
+  },
+  "grainRestrictions": "Source: grain on the floor runs along its long dimension. No other part states a grain direction.",
+  "supportedOperations": ["profile-cut", "drill"],
+  "provenance": {
+    "source": "docs/reference/transformer-desk/bill-of-materials.csv; build.py",
+    "note": "'Sanded plywood, measured ~18 mm, 4 x 8 ft'. Price, retailer, and availability are sourcing records and are not recorded here."
+  }
+}

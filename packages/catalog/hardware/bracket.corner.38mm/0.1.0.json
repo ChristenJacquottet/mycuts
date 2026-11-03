@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "bracket.corner.38mm",
+  "version": "0.1.0",
+  "name": "Corner brace, 1.5 in (38 mm) legs",
+  "kind": "bracket",
+  "selectionStatus": "candidate-unverified",
+  "specification": {
+    "legLengthMm": 38.1,
+    "material": null,
+    "thicknessMm": null,
+    "holesPerLeg": null,
+    "holeDiameterMm": null
+  },
+  "unit": "each",
+  "suppliedState": "loose",
+  "requiredTools": ["drill with 2-3 mm pilot bit", "screwdriver"],
+  "engagement": {
+    "status": "unverified",
+    "note": "Brackets attach to panel faces, not plywood edges. Thickness and hole pattern are unmeasured, so screw count and screw length are unknown."
+  },
+  "approvedAlternatives": [],
+  "provenance": {
+    "source": "bill-of-materials.csv '1.5 inch corner braces, four-pack'; BUILD.md step 4",
+    "note": "A retailer listing names the candidate; its price and stock are sourcing records, not recorded here."
+  }
+}

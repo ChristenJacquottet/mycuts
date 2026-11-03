@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "screw.wood.no8-half-inch",
+  "version": "0.1.0",
+  "name": "Wood screw, #8 x 1/2 in, for bracket faces",
+  "kind": "screw",
+  "selectionStatus": "candidate-unverified",
+  "specification": {
+    "gauge": "#8",
+    "lengthMm": 12.7,
+    "headType": null,
+    "material": null
+  },
+  "unit": "each",
+  "suppliedState": "loose",
+  "requiredTools": ["screwdriver"],
+  "engagement": {
+    "status": "unverified",
+    "note": "Source: 'Typical face screws are #8 x 1/2 inch; verify bracket thickness and screw projection so no point breaks through.'"
+  },
+  "approvedAlternatives": [],
+  "provenance": { "source": "BUILD.md step 4", "note": "Typical, not selected." }
+}

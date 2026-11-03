@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "fastener.frame-attachment",
+  "version": "0.1.0",
+  "name": "Frame attachment fasteners, unselected",
+  "kind": "frame-fastener",
+  "selectionStatus": "unselected",
+  "specification": { "thread": null, "lengthMm": null, "count": null },
+  "unit": "set",
+  "suppliedState": "loose",
+  "requiredTools": [],
+  "engagement": {
+    "status": "unverified",
+    "note": "Source: 'use its specified fasteners or a manufacturer-approved through-bolt arrangement; do not drill into an electric column'. Unknown until a frame is measured."
+  },
+  "approvedAlternatives": [],
+  "provenance": {
+    "source": "BUILD.md step 11",
+    "note": "No template for unknown mounting holes is provided by the source."
+  }
+}

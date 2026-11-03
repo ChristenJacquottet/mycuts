@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "adhesive.wood-glue",
+  "version": "0.1.0",
+  "name": "Wood glue, unselected",
+  "kind": "adhesive",
+  "selectionStatus": "unselected",
+  "specification": { "type": null, "openTimeMinutes": null, "cureTimeHours": null },
+  "unit": "consumable",
+  "suppliedState": "loose",
+  "requiredTools": ["clamps"],
+  "engagement": {
+    "status": "unverified",
+    "note": "Source: 'Glue reinforces the butt joints but is not a substitute for brackets.' Keep glue areas bare of finish until bonded."
+  },
+  "approvedAlternatives": [],
+  "provenance": { "source": "BUILD.md steps 2 and 4", "note": "Product and quantity unspecified." }
+}

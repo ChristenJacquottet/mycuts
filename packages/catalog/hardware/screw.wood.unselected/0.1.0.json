@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "screw.wood.unselected",
+  "version": "0.1.0",
+  "name": "Wood screw for cleat and ledge, unselected",
+  "kind": "screw",
+  "selectionStatus": "unselected",
+  "specification": { "gauge": null, "lengthMm": null, "headType": null, "material": null },
+  "unit": "each",
+  "suppliedState": "loose",
+  "requiredTools": ["drill with pilot bit", "screwdriver"],
+  "engagement": {
+    "status": "unverified",
+    "note": "Source: 'Glue/screw the supplier-cut cleat to the back's inner face' and 'fasten down into the cleat after pilots'. No size or count is given."
+  },
+  "approvedAlternatives": [],
+  "provenance": {
+    "source": "BUILD.md step 5; bill-of-materials.csv 'Short wood screws and glue'",
+    "note": "Allowance in the source, not a selected product."
+  }
+}

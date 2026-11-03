@@ -56,3 +56,8 @@ The observation that would make this decision wrong.
 | [012](ADR-012-qualification-separate-from-ci.md) | Qualification evidence is separate from CI | Accepted |
 | [013](ADR-013-pi-durable-harness.md) | Pi Durable is the conversational harness | Accepted |
 | [014](ADR-014-reference-geometry-source.md) | The reference family derives from the founder's existing desk design | Accepted |
+| [015](ADR-015-runtime-and-toolchain.md) | Runtime versions and toolchain | Accepted |
+| [016](ADR-016-dxf-operation-convention.md) | DXF and operation-manifest convention | Accepted; shop acceptance pending |
+| [017](ADR-017-schema-bindings.md) | Schema binding strategy | Accepted |
+| [018](ADR-018-ported-joint-strategy.md) | Ported joint strategy: butt joints with face-mounted corner braces | Accepted for software; not reviewed |
+| [019](ADR-019-static-carcass-part-set.md) | Static carcass part set: rails and stud doublers not generated | Interim; needs founder confirmation |

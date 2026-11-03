@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "grommet.cable.60mm",
+  "version": "0.1.0",
+  "name": "Cable grommet for a 60 mm hole, unselected",
+  "kind": "grommet",
+  "selectionStatus": "unselected",
+  "specification": { "holeDiameterMm": 60, "flangeDiameterMm": null, "material": null },
+  "unit": "each",
+  "suppliedState": "loose",
+  "requiredTools": [],
+  "engagement": {
+    "status": "unverified",
+    "note": "Hole size comes from the source's 60 mm hole saw; the grommet product, and so its exact hole size, is unselected."
+  },
+  "approvedAlternatives": [],
+  "provenance": {
+    "source": "BUILD.md step 5; bill-of-materials.csv 'Cable grommets, P-clips and bumpers'",
+    "note": "Allowance in the source."
+  }
+}
