@@ -12,6 +12,13 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
 
 ### Added
 
+- A P0-03 shop review request in `docs/operations/p0-03-shop-review.md`: what the package is,
+  the conventions a shop must accept or correct, and an 18-question set whose groups map onto
+  the §10.4 shop capability profile. `just shop-bundle` assembles the package and the brief
+  into `out/shop-review`. Prepared only; sending it needs authorization per §29.1.
+
+### Added
+
 - A local workflow that configures, builds, inspects, and exports the reference desk with no
   account or key, through both a CLI (`apps/cli`) and a stdio MCP server (`apps/mcp`) that call
   the same domain commands.

@@ -43,6 +43,14 @@ verify-artifacts:
     node apps/cli/src/main.ts verify out/reference-desk/export
     {{py}} -m fabrication verify --package out/reference-desk/export
 
+# Assemble the P0-03 shop review bundle: the package plus the review brief.
+shop-bundle: build-reference
+    rm -rf out/shop-review
+    mkdir -p out/shop-review
+    cp -R out/reference-desk/export out/shop-review/manufacturing-package
+    cp docs/operations/p0-03-shop-review.md out/shop-review/REVIEW-REQUEST.md
+    @echo "Bundle ready: out/shop-review. Sending it needs the founder's authorization (SPEC §29.1)."
+
 # Dependency license inventory (Apache-2.0 compatibility review, SPEC §24.3).
 licenses:
     pnpm licenses list --prod
