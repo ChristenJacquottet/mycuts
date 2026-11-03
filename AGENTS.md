@@ -23,8 +23,15 @@ Follow [Pi’s philosophy](https://github.com/earendil-works/pi/tree/main/packag
 ## Working standard
 
 - Deliver one small, complete vertical slice at a time. Preserve existing work and keep unrelated changes separate.
-- Test observable behavior, important boundaries, and failure cases. Verify the real flow and run available relevant checks; report any gaps honestly.
+- Use a `justfile` for repeatable commands as tooling is introduced. Keep `just check` fast: formatting, linting, type checks, and small relevant checks; put expensive suites in separate recipes.
+- Test in proportion to risk. Cover changed behavior, meaningful failures, and regressions; skip redundant tests and tests that mirror implementation. Run targeted checks first; broaden only when the change or evidence warrants it. Report what ran and any gaps.
 - Keep the README’s setup and verification commands accurate as tooling is added. Document non-obvious decisions and tradeoffs briefly near the code or in a decision record.
 - Treat fixtures and concepts as unqualified until physical evidence exists. Keep secrets out of Git; follow the spec’s authorization requirements for external actions.
+
+## Git and changelog hygiene
+
+- Make small, coherent Conventional Commits with clear intent. Review the staged diff, run relevant checks and `git diff --cached --check`, and stage only intended files. Never commit secrets, generated clutter, or unrelated work.
+- Keep `CHANGELOG.md` current under `Unreleased` for meaningful behavior changes, fixes, and breaking changes. Describe user impact; avoid entries for every internal edit. Create it with the first meaningful implementation change.
+- After a confirmed merge, sync the default branch, prune stale remote references, and remove merged task branches locally and remotely. Verify the merge before deletion; preserve unmerged work, active worktrees, and protected branches. Never force-delete to bypass uncertainty or rewrite shared history without authorization.
 
 A developer should be able to find the entry point, follow the data, understand each boundary, and change one capability without untangling the rest.
