@@ -7,7 +7,8 @@ Update it at the end of every slice, before starting the next one.
 
 ## Current phase
 
-Phase 0 and Phase 1, per `SPEC.md` §26.2 and §26.3. Scope is frozen by §29.2.
+Phase 0 and Phase 1, per `SPEC.md` §26.2 and §26.3. Scope is frozen by §29.2, and the run ends
+at the Phase 1 gate per §29.1.
 
 ## Next step
 
@@ -26,8 +27,12 @@ verification that was actually run, not the one that was intended.
 
 | Blocker | Blocks | What would resolve it | Raised |
 | --- | --- | --- | --- |
-| Reference template identity and joint system undecided | P1-04 to P1-08 | A founder decision recorded in `SPEC.md` §29.5 | 2026-11-02 |
 | Measured stock thickness and material properties unknown | Thickness-sensitive fits, qualification envelope | Physical measurement of actual stock | 2026-11-02 |
+| No founder or professional review of the proposed joint | P2-01 and everything physical | Review of the joint ADR, per condition 5 in `SPEC.md` §29.5 | 2026-11-02 |
+| Cloudflare account and model credential unavailable | The non-local part of P0-04 | Founder provisions them when Phase 3 begins | 2026-11-02 |
+
+The joint strategy is not a blocker: `SPEC.md` §29.5 authorizes the agent to propose one under
+five stated conditions. The review in condition 5 is the blocker, and it bites at P2-01.
 
 ## Assumptions in force
 

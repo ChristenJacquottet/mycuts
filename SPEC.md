@@ -1562,7 +1562,7 @@ A permissive license allows others to host or commercialize the public software.
 
 ### 24.3 Licensing baseline
 
-- Proposed software license: Apache-2.0, subject to dependency compatibility review. It permits commercial use [S12].
+- Software license: Apache-2.0, decided 2026-11-02 and recorded in §29.5. Dependency compatibility review still applies. It permits commercial use [S12].
 - Select and document a clear license for founder-authored CAD plans, drawings, photos, and instruction assets before public distribution; do not assume the software license automatically covers every asset.
 - Preserve third-party license notices and separately document any restricted vendor CAD assets.
 - Keep brand/trademark policy separate from code licensing.
@@ -1972,8 +1972,9 @@ Published galleries must not accidentally publish private design history or cust
 | Decision | Default/next action | Resolve by |
 | --- | --- | --- |
 | Brand and final repository name | Use working name until chosen and checked | Public launch |
-| Exact desk construction and joint | Review alternatives with fabricator/designer | Phase 0/2 |
+| Exact desk construction and joint | Review alternatives with fabricator/designer; a software placeholder is in force per §29.5 | Phase 0/2 |
 | Fixed-height versus purchased-frame first build | Fixed-height reference; choose purchased frame if essential to actual use case | Phase 0 |
+| Founder's own desk versus a neutral reference build | Unresolved; §2.1 requires separating the founder's features from the minimum product | Before P2-02 |
 | Actual material/finish/hardware | Quote and test specific profiles | Phase 2 |
 | Qualified parameter/load envelope | Establish through appropriate review and evidence | Before any paid configuration |
 | Customer price range | Compare actual complete quotes with buying behavior | Phase 4 |
@@ -2030,6 +2031,17 @@ Work stops on a package and a blocker is recorded when progress requires credent
 
 Work is independent when it can be completed and verified with local tools, committed fixtures, and decisions already recorded in this specification or in an ADR. Everything else is blocked work and is named as such in the plan.
 
+**Ceiling of the current authorization**
+
+The authorized unattended run ends at the Phase 1 gate in §26.3: the local configure, build,
+inspect, and export workflow passing through both the CLI and stdio MCP, verified per §29.3.
+The agent then stops and reports, rather than beginning Phase 3 work.
+
+Phase 0 spikes that feed Phase 1 are in scope. P0-03, the CAD export feasibility spike, is in
+scope and should run early, because what a DXF can faithfully carry constrains the compiler.
+P0-04, the agent transport spike, is in scope only as far as it runs locally against a stub
+model; anything needing a Cloudflare account or a model credential is a blocker to record.
+
 ### 29.2 Phase 1 scope freeze
 
 Phase 1 ends at the gate in §26.3. Until that gate is met, implementation is restricted to the following. Anything outside it is deferred, even where §8.1 shows a directory for it.
@@ -2077,14 +2089,15 @@ Where an interim default is given, the agent proceeds on that default, records i
 
 | Decision | Blocks | Status for software work |
 | --- | --- | --- |
-| Reference template identity and joint system | P1-04 to P1-08 | Pending founder decision; recorded in §29.5 when made |
+| Reference template identity and joint system | P1-04 to P1-08 | Agent proposes a candidate under the conditions in §29.5 |
 | Fixed height versus purchased frame | Template parameter schema | Fixed height, per §28.3 |
 | Measured stock thickness and material properties | Qualification envelope, thickness-sensitive fits | Blocked; software represents them as required unknowns per §9.2 |
-| Whether the hosted MVP includes the conversational agent | P3-04, `apps/agent` | Pending founder decision; not a Phase 1 concern |
+| Whether the hosted MVP includes the conversational agent | P3-04, `apps/agent` | Included, on Pi Durable; see §29.5 and ADR-013 |
 | Hosted persistence, auth, storage, and queue stack | P3-01, P3-02 | Pending founder decision; not a Phase 1 concern |
-| Node and Python runtime versions | P1-01 | Agent selects a currently supported release, pins it, and records ADR-013 |
+| Node and Python runtime versions | P1-01 | Agent selects a currently supported release, pins it, and records an ADR |
 | Schema binding strategy | P1-02 | Agent decides between generated and hand-authored bindings, provided both languages validate the identical accepted and rejected fixtures, and records the reason |
-| Software, CAD asset, and documentation licenses | Public distribution | Apache-2.0 proposed for software per §24.3; assets unresolved and not required for Phase 1 |
+| Software license | P1-01 | Apache-2.0, decided; see §29.5 |
+| CAD asset and documentation licenses | Public distribution | Unresolved; not required for Phase 1 |
 | Brand and final repository name | Public launch | Working name `mycuts` |
 
 ### 29.5 Founder decision record
@@ -2093,7 +2106,41 @@ Decisions resolved outside this specification are recorded here with their date 
 
 | Date | Decision | Consequence |
 | --- | --- | --- |
-| — | None recorded yet | — |
+| 2026-11-02 | The implementation agent proposes a candidate joint and hardware strategy rather than waiting for P0-02 | P1-04 to P1-08 are unblocked under the conditions below |
+| 2026-11-02 | The authorized unattended run ends at the Phase 1 gate in §26.3 | Phase 3 work, hosted adapters, and the web workspace are not started by that run |
+| 2026-11-02 | The hosted MVP includes the conversational agent, built on Pi Durable | P3-04 stays on the Phase 3 critical path; ADR-013 records the decision and its mitigations |
+| 2026-11-02 | The software license is Apache-2.0 | `LICENSE` and `NOTICE` are written in P1-01 and a dependency license inventory runs in CI |
+
+**Conditions on the proposed joint strategy**
+
+The agent is choosing a placeholder that lets the compiler be built and verified. It is not
+designing furniture, and the choice carries no engineering authority.
+
+1. Record the candidate in an ADR naming the alternatives considered, what the choice assumes
+   about stock thickness, fastener engagement, and tooling, and what would invalidate it.
+2. Implement it behind one named joint module with a declared interface, so replacing it after
+   P0-02 changes that module and the template manifest, not the compiler.
+3. Set the template's qualification status to `unqualified` with an empty orderable parameter
+   domain, per §4.3. Every artifact the build emits says so.
+4. Derive required holes and fittings from the joint definition, per §9.4. Do not hand-place
+   low-level features, or the swap in condition 2 becomes a rewrite.
+5. Stop before physical commitment. No coupon is cut and no stock is bought until the founder
+   and an experienced furniture professional have reviewed the ADR. The agent cannot do this
+   step and must record it as a blocker when P2-01 becomes the next action.
+
+**Conditions on the Pi Durable integration**
+
+The founder has chosen Pi Durable deliberately, and the spec's existing safeguards stay in
+force because they are what makes building on an experimental harness survivable:
+
+1. The integration lives behind the adapter boundary in §16.3. Harness types do not leak into
+   domain commands, and the domain layer does not import the agent runtime.
+2. Direct editing, exports, and order views keep working with the agent unavailable, per §5.5
+   and §22.4. That requirement is not relaxed by the agent being present.
+3. The agent holds transcript and orchestration state only, per ADR-005. Designs, builds, and
+   releases stay in the domain store.
+4. Pin the harness version and record the compatibility tested, per §7.1. Upgrades go through
+   the reconnect, replay, and duplicate-action tests from P0-04.
 
 ### 29.6 Work packages
 

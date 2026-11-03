@@ -21,12 +21,12 @@ narrow adapters so any one can be replaced.
 - Each workload runs where it fits, and the CAD sandbox has no database, agent, supplier, or
   payment access.
 - Three control planes, each with its own credentials, deployment path, and failure modes, is a
-  real operational cost for a small team. The agent runtime is the one whose necessity should
-  be re-examined before Phase 3 commits to it.
+  real operational cost for a small team. The agent runtime was examined and kept; ADR-013
+  records that decision and the mitigations that make it survivable.
 - Portability is preserved: a managed Node host or container platform can replace either half
   without touching the domain API or compiler.
 
 ## Revisit when
 
-The hosted MVP ships without a conversational agent, which would remove one runtime entirely,
-or measured cost and reliability justify consolidation.
+Measured cost, reliability, or operational load justifies consolidation, or the agent runtime
+proves unable to meet the recovery requirements in ADR-013.

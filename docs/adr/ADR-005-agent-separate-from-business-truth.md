@@ -6,8 +6,9 @@
 
 ## Context
 
-The conversational harness is an experimental dependency with its own storage and recovery
-model. Designs, releases, and orders must survive its outage, its upgrade, and its replacement.
+The conversational harness, Pi Durable per ADR-013, is an experimental dependency with its own
+storage and recovery model. Designs, releases, and orders must survive its outage, its upgrade,
+and its replacement.
 
 ## Decision
 
