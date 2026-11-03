@@ -39,12 +39,22 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
   founder decision record in `SPEC.md` §29, so implementation work can proceed unsupervised
   within stated limits.
 
+### Changed
+
+- `depth` is now the overall front-to-back footprint of the static carcass, the number you
+  measure to fit an alcove, and defaults to 629 mm. The floor and sides are `depth` less one
+  sheet. The source's 650 mm also counted the excluded lid's gap and apron; at the default the
+  cut list is unchanged. A local project created before this change refuses to build with
+  `CATALOG_HASH_MISMATCH` and needs to be created again.
+- `SPEC.md` §4.6 lists the five parts the static carcass actually has.
+
 ### Known limitations
 
 - Only macOS on Apple silicon has been tested.
 - DXF files are semantically, not byte-for-byte, reproducible between runs.
-- The load-spreading rails and stud doublers listed in SPEC §4.6 are not generated; ADR-019 asks
-  the founder where they belong on a static carcass.
+- The static carcass has no monitor support. The source's load-spreading rails and stud doublers
+  belong to the mechanism variant (ADR-019); how a static desk carries a clamp-mounted monitor
+  arm is open for professional review under P0-02.
 - The joint drills at assembly, which a paid kit forbids; the check
   `assembly.no-customer-drilling` fails until the joint derives factory-installed fittings.
 - No shop has reviewed the files or the DXF layer convention.

@@ -15,8 +15,8 @@ the authorized run ends at the Phase 1 gate per §29.1.
 The software side of the §26.3 gate is met (see "Phase 1 gate" below). The run stops here and
 reports, per §29.1; Phase 3 is not started. What remains for the gate needs people, not code:
 another person reproducing the sample, and a fabricator reviewing the package. The next
-software step, when authorized, is the founder's answer to the ADR-019 questions, then P0-04's
-local stub-model spike (not started; see Blockers).
+software step, when authorized, is P0-04's local stub-model spike (not started; see Blockers).
+The ADR-019 questions are answered (slice 6).
 
 ## Phase 1 gate (§26.3 exit criteria)
 
@@ -36,6 +36,7 @@ local stub-model spike (not started; see Blockers).
 | 2. Foundations and contracts (P1-01, P1-02) | pnpm and uv workspaces, `justfile`, Apache-2.0, 13 canonical schemas, TS bindings and generated types, Python validation | Vitest and pytest accept 4 and reject 8 identical fixtures; both reproduce 30 canonical-hash vectors byte for byte; drift check in `just check` | Install on any platform but macOS arm64 |
 | 3. Catalog and compiler (P1-04 to P1-08) | Reference template, profiles, and the Python compiler: parts, joint module, checks, STEP/DXF/GLB, BOM, hardware, assembly plan, manifest, provenance, re-open verification | 25 pytest tests: source cut list reproduced; source's own width/thickness perturbation (1562 mm floor) reproduced; rejects; tamper refusal; round-trips; dimension change; separate-process reproducibility | DXF byte identity (semantic only); any physical fit; shop review |
 | 4. Domain, repository, SDK, CLI, MCP (P1-03, P1-09, P1-10) | Domain commands, local repository with lock and recovery, contract tests, SDK, CLI, stdio MCP | Repository contract (7) and recovery (4) tests; domain tests with a fake compiler (6, labelled); CLI e2e (4) re-reads state from disk in separate processes and re-opens exports with both verifiers; MCP e2e (2) through the official client, cross-checked against the CLI | Concurrent writers on a network drive; Windows/Linux file semantics |
+| 6. ADR-019 decisions applied | `depth` is the overall footprint of the static carcass (default 629, floor and sides `depth - ply`); rails and stud doublers confirmed as mechanism parts; `SPEC.md` §4.6 and §29.5 corrected | Source arithmetic checked first: 650 = back 18 + floor 611 + gap 3 + apron 18, and BUILD.md puts the fixed front at y = 629. New pytest pins the decomposition and that a 19 mm measurement takes depth from the floor (610), not the footprint. `just test` passes; the cut list is unchanged at the default; the earlier local `out/reference-desk` project refused to build with `CATALOG_HASH_MISMATCH` and was rebuilt with `just build-reference` | Any physical check of the 629 mm footprint against the founder's room |
 | 5. Quickstart and gate (P1-11) | README setup and quickstart, `just build-reference`, `just verify-artifacts` | `git clone` of this branch into a fresh directory, then the README verbatim: `just setup` from the lockfiles, the six quickstart commands, `just build-reference`, `just verify-artifacts`, and `just test` all pass. That run caught Biome scanning the quickstart's output, now fixed | A second person; a second machine; a cold install (the pnpm store and uv cache were already warm) |
 
 A slice is listed here only when it satisfies all six conditions in `SPEC.md` §29.3. Record the
@@ -59,8 +60,6 @@ CLI and the MCP server, on macOS arm64.
   per side, "add 2 side braces" as one ledge-to-side brace per side, side-to-floor brace
   positions as offsets from back and front, and cable-opening centres at width/4 and 3·width/4
   (ADR-018).
-- `depth` keeps the source meaning, so the carcass is one sheet plus the running gap shallower
-  than `depth` (ADR-019).
 - The nominal 4 x 8 ft sheet is the stock size for the sheet-fit check.
 - The 600 kg/m3 density in mass estimates is the source's own assumption.
 
@@ -70,8 +69,7 @@ CLI and the MCP server, on macOS arm64.
 | --- | --- | --- | --- |
 | Measured stock thickness and material properties unknown | Thickness-sensitive fits, qualification envelope; the `material.measured-thickness` check | Physical measurement of actual stock, recorded with `--measured-thickness-mm` | 2026-11-02 |
 | No founder or professional review of the ported joint | P2-01 and everything physical | Review of ADR-018, per condition 5 in `SPEC.md` §29.5 | 2026-11-02 |
-| **§4.6 lists rails and stud doublers that the source mounts on the excluded lid or gas-spring zones** | A part set matching §4.6 | Founder decides where rails mount on a static desk, or confirms they belong to the mechanism variant (ADR-019) | 2026-11-02 |
-| **What `depth` should mean once the apron is gone** | Only how the depth parameter reads | Founder decision (ADR-019) | 2026-11-02 |
+| No monitor support on the static carcass | Any monitor arrangement on the static desk | Load-path review under P0-02: a clamp-mounted arm puts a concentrated clamping load on an 18 mm plywood edge, and whether a clamp zone needs local reinforcement is for the furniture professional. Belongs with §4.2 monitor-clamp zones and the §4.7 accessory interface. Nothing is invented meanwhile (ADR-019) | 2026-11-02 |
 | P0-03 shop review of the package and DXF convention | P0-03 acceptance; fabricator criterion of the §26.3 gate | A shop reviews `out/reference-desk/export`; contacting one needs authorization (§29.1) | 2026-11-02 |
 | Second person reproducing the sample | §26.3 reproduction criterion | Someone else follows the README on their machine | 2026-11-02 |
 | Frame not selected or measured | `support.frame-interface`; work-surface height; attachment step | Measure a specific frame | 2026-11-02 |
@@ -100,7 +98,6 @@ reproduces the source cut list for every part it generates. Nothing executes `bu
 | Assumption | Where it is isolated | Replaced by |
 | --- | --- | --- |
 | Ported joint: butt joints with face-mounted braces, drilled at assembly | `services/cad-engine/src/fabrication/joints/butt_corner_brace.py` and the template manifest (ADR-018) | P0-02 selection and condition-5 review; factory fittings for a kit |
-| Static part set excludes rails and stud doublers | Template module and manifest `knownLimitations` (ADR-019) | Founder decision |
 | DXF layer convention `mycuts.dxf-operations@0.1.0`, no cutter compensation | `export/settings.py`, `export/geometry_files.py` (ADR-016) | A shop's accepted convention |
 | Node 24 / Python 3.12 / pinned CAD stack, macOS arm64 only tested | `.node-version`, `pyproject.toml`, lockfiles (ADR-015) | A tested installation matrix |
 | `https://mycuts.invalid/schemas/` schema IDs | Every `$id` (ADR-017) | A real domain when the project has one |

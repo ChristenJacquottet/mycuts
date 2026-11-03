@@ -27,6 +27,16 @@ def test_reference_resolution_reproduces_the_source_cut_list(spec: dict) -> None
     assert v["workSurfaceHeight"] is None
 
 
+def test_depth_is_the_overall_footprint_of_the_fixed_carcass(spec: dict) -> None:
+    # Source Depth 650 = back 18 + floor 611 + gap 3 + apron 18; the fixed parts end at 629.
+    assert spec["parameters"]["depth"] == 629
+    assert _values(spec)["carcassDepth"] == 611
+    spec["materialSelection"]["stockThicknessMeasuredMm"] = 19
+    assert _values(spec)["carcassDepth"] == 610, (
+        "a thicker back takes depth from the floor, not the footprint"
+    )
+
+
 def test_measured_thickness_propagates_like_the_source_perturbation(spec: dict) -> None:
     # build.py run_checks: Width 1600 and Ply 19 give Floor.Length 1562.
     spec["parameters"]["width"] = 1600

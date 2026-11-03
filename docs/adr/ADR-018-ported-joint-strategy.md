@@ -24,7 +24,7 @@ Brace allocation, from `BUILD.md` step 4-5:
 | Joint | Braces | Placement |
 | --- | --- | --- |
 | Back to floor | 4 | Marked at assembly; the source gives no positions |
-| Each side to floor | 2 | Specified: 70 mm from the back and 60 mm from the front (source: "near y=70 and y=590" at 650 mm depth) |
+| Each side to floor | 2 | Specified: 70 mm from the back and 39 mm from the carcass front (source: "near y=70 and y=590", with the fixed front edges at y=629) |
 | Each side to back | 2 | Marked at assembly; the source says "4 to side/back", read as two per side |
 | Ledge to each side | 1 | Marked at assembly; the source says "add 2 side braces", read as one per side joining ledge to side |
 | Cleat to back | 0 | Glued and screwed; screw size and count not given |
@@ -58,7 +58,8 @@ unchanged.
 
 Measured sheet thickness; the frame's attachment pattern, height range, and permitted desktop
 mass; the bracket's hole pattern and screw engagement; structural behaviour. Equipment
-envelopes, monitor mass, and VESA engagement belong to the excluded lid and rails (ADR-019).
+envelopes, monitor mass, and VESA engagement belong to the excluded lid and rails (ADR-019),
+which leaves monitor support on the static carcass an open item for P0-02.
 None of them has a default.
 
 ## What would invalidate it

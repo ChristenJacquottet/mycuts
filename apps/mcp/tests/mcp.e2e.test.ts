@@ -120,7 +120,7 @@ describe("stdio MCP workflow", () => {
       validation.body.checks.find((c: any) => c.checkId === "support.work-surface-height").observed,
     ).toBe(730);
     const side = await call("inspect_part", { partId: "side-left" });
-    expect(side.body.part.nominalSizeMm).toEqual({ length: 601, width: 125, thickness: 18 });
+    expect(side.body.part.nominalSizeMm).toEqual({ length: 622, width: 125, thickness: 18 });
     const render = await call("render_design");
     expect(render.body.artifact).toMatchObject({
       path: "preview/assembly.glb",

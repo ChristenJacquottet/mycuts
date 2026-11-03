@@ -267,9 +267,23 @@ template variant. It is not what the first qualification effort should attempt.
 | Working floor | 1 | Main horizontal surface |
 | Fixed back | 1 | Rear closure and stiffener |
 | Fixed sides | 2 | End closure and load path |
-| Fixed ledge | 1 | Rear support, cleat-backed |
-| Load-spreading rails | 2 | Equipment mounting, VESA pattern |
-| Stud doublers | 4 | Local reinforcement at fixings |
+| Fixed rear ledge | 1 | Rear support, cleat-backed |
+| Ledge cleat | 1 | Supplier-cut solid wood, 25 × 25 mm, carries the rear ledge |
+
+The load-spreading rails and stud doublers in the source belong to the mechanism variant, not to
+this subset: the rails and the upper doublers mount on the lid, and the lower doublers exist only
+to reinforce the gas-spring bracket zones. ADR-019 records the trace.
+
+Removing the rails leaves the static carcass with no monitor support. A static desk would carry
+monitors on a clamp-mounted arm, which puts a concentrated clamping load on an 18 mm plywood
+edge. Whether the carcass needs local reinforcement at a clamp zone is a load-path question for
+the furniture professional under P0-02. The monitor-clamp zones in §4.2 and the accessory
+interface in §4.7 are where the answer belongs; until then no clamp zone, reinforcement, or
+position is defined.
+
+`depth` is the overall front-to-back footprint of the assembled carcass, from the back's outer
+face to the front edges of the floor and sides. The source's 650 mm Depth also spanned the lid's
+3 mm running gap and 18 mm apron, so the same 611 mm floor gives a 629 mm static footprint.
 
 **Support variants**
 
@@ -2176,6 +2190,7 @@ Decisions resolved outside this specification are recorded here with their date 
 | 2026-11-02 | The first physical build is the static carcass subset, not the transforming mechanism | The mechanism stays the founder's personal build and a candidate later variant, per §4.5 |
 | 2026-11-02 | Support is a declared interface, not a fixed assumption | The source has no legs. Phase 2 builds the frame-mounted variant; a self-supporting variant is new design work for P0-02, per §4.6 |
 | 2026-11-02 | Phase 2 starts with fit coupons, then the desk; the monitor riser comes later | Confirms §4.1; the riser is not a prerequisite |
+| 2026-11-02 | The load-spreading rails and stud doublers belong to the mechanism variant; `depth` is the overall footprint of the static carcass | §4.6 corrected and ADR-019 accepted. Monitor support on the static carcass becomes an open item for P0-02 |
 
 **Conditions on the joint strategy**
 

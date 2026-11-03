@@ -6,8 +6,9 @@ source frame is x along the width, y forward from the back's outer face, and z d
 top of the back; here z runs up from the underside of the floor, so z_here = z_source + Slab.
 
 Excluded with the mechanism (SPEC §4.5): lid top, apron, hinge, gas springs, strut studs,
-lock-open supports. Not generated pending the founder (ADR-019): the load-spreading rails and
-stud doublers.
+lock-open supports, and with them the load-spreading rails and stud doublers, which mount on
+the lid or reinforce gas-spring zones (ADR-019). `depth` is the overall footprint of the fixed
+carcass; the source's Depth also spanned the lid's running gap and apron.
 """
 
 from typing import Any, Literal
@@ -33,9 +34,10 @@ FRAME_FASTENER = "fastener.frame-attachment"
 # BUILD.md step 5: "grommet centres nominally at x=412.5 and 1237.5, y=90 mm", "60 mm hole saw".
 GROMMET_Y_FROM_BACK = 90.0
 GROMMET_DIAMETER = 60.0
-# BUILD.md step 4: "Keep side/floor brackets near y=70 and y=590" at depth 650.
+# BUILD.md step 4: "Keep side/floor brackets near y=70 and y=590"; the fixed parts end at y=629
+# (BUILD.md step 3), so the front brace sits 39 mm behind the carcass front.
 SIDE_FLOOR_BRACE_FROM_BACK = 70.0
-SIDE_FLOOR_BRACE_FROM_FRONT = 60.0
+SIDE_FLOOR_BRACE_FROM_FRONT = 39.0
 
 
 def _unsupported(message: str, field: str) -> Diagnostic:
@@ -68,7 +70,7 @@ def resolve(spec: dict[str, Any], catalog: Catalog) -> Resolution:
 
     slab = well + 2 * ply
     inner_width = width - 2 * ply
-    carcass_depth = depth - 2 * ply - gap
+    carcass_depth = depth - ply  # depth is the overall footprint: back plus floor (ADR-019)
     side_height = well + ply - gap
     ledge_depth = ledge_front - ply
     frame_top = p["frame"]["topHeightMm"]
@@ -104,7 +106,7 @@ def resolve(spec: dict[str, Any], catalog: Catalog) -> Resolution:
         carcass_depth,
         "mm",
         "derived",
-        "Source Depth - 2*Ply - Gap; the floor and sides stop where the excluded apron stood.",
+        "Overall depth less the back. The source's Depth (650) also spanned the 3 mm running gap and the 18 mm apron of the excluded lid; its fixed parts end at 629 (ADR-019).",
     )
     put("sideHeight", side_height, "mm", "derived", "Source Well + Ply - Gap.")
     put(
@@ -173,15 +175,15 @@ def resolve(spec: dict[str, Any], catalog: Catalog) -> Resolution:
                 "parameters.ledgeFrontFromBack",
             )
         )
-    if carcass_depth > 0 and ledge_front >= ply + carcass_depth:
+    if carcass_depth > 0 and ledge_front >= depth:
         diagnostics.append(
             _unsupported(
-                f"The ledge front ({ledge_front:g} mm) must stay behind the floor's front edge ({ply + carcass_depth:g} mm).",
+                f"The ledge front ({ledge_front:g} mm) must stay behind the floor's front edge ({depth:g} mm).",
                 "parameters.ledgeFrontFromBack",
             )
         )
     brace_front = depth - SIDE_FLOOR_BRACE_FROM_FRONT
-    if brace_front - SIDE_FLOOR_BRACE_FROM_BACK < 38.1 or brace_front + 19.05 > ply + carcass_depth:
+    if brace_front - SIDE_FLOOR_BRACE_FROM_BACK < 38.1 or brace_front + 19.05 > depth:
         diagnostics.append(
             _unsupported(
                 f"Depth {depth:g} mm leaves no room for the source's two side-to-floor braces at {SIDE_FLOOR_BRACE_FROM_BACK:g} mm from the back and {SIDE_FLOOR_BRACE_FROM_FRONT:g} mm from the front.",
@@ -339,7 +341,7 @@ def compose(spec: dict[str, Any], catalog: Catalog, resolution: Resolution) -> C
                 (x, depth - SIDE_FLOOR_BRACE_FROM_FRONT, ply),
             ),
             glue=True,
-            note="Source: 'Keep side/floor brackets near y=70 and y=590' at depth 650, carried as 70 mm from the back and 60 mm from the front.",
+            note="Source: 'Keep side/floor brackets near y=70 and y=590', with the carcass front at 629; carried as 70 mm from the back and 39 mm from the front.",
         )
 
     def side_back(side: str) -> BraceJoint:

@@ -38,7 +38,7 @@
         "maximum": 1676.4
       },
       "depth": {
-        "description": "Overall depth in mm, as the source defines it: the floor and sides stop one sheet thickness plus the running gap short of it, where the excluded apron stood.",
+        "description": "Overall front-to-back footprint of the assembled carcass in mm, from the back's outer face to the front edges of the floor and sides. The floor and sides are this less one sheet thickness.",
         "type": "number",
         "exclusiveMinimum": 0
       },
@@ -74,13 +74,37 @@
         "required": ["topHeightMm", "minimumHeightMm", "maximumDesktopMassKg", "attachmentPattern"],
         "properties": {
           "topHeightMm": {
-            "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "type": "null" }]
+            "oneOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "minimumHeightMm": {
-            "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "type": "null" }]
+            "oneOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "maximumDesktopMassKg": {
-            "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "type": "null" }]
+            "oneOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "attachmentPattern": {
             "description": "Not yet representable: no frame has been measured.",
@@ -92,7 +116,7 @@
   },
   "parameterDefaults": {
     "width": 1650,
-    "depth": 650,
+    "depth": 629,
     "wellHeight": 110,
     "runningGap": 3,
     "ledgeFrontFromBack": 130,
@@ -111,8 +135,8 @@
       "note": "1650 mm; 'Overall width; hard maximum 1676.4 mm'."
     },
     "depth": {
-      "source": "build.py PARAMS Depth",
-      "note": "650 mm; 'User confirmed' for the founder's room, not a supported-size claim."
+      "source": "build.py PARAMS Depth and Floor; BUILD.md step 3",
+      "note": "The source's 650 mm Depth is back 18 + floor 611 + running gap 3 + apron 18; its fixed parts end at y = 629. With the apron excluded, the same floor gives a 629 mm footprint. 650 was 'User confirmed' for the founder's room, not a supported-size claim."
     },
     "wellHeight": {
       "source": "build.py PARAMS Well",
@@ -140,19 +164,53 @@
     }
   },
   "compatibleMaterials": [
-    { "id": "plywood.reference.nominal-18", "version": "0.1.0" },
-    { "id": "solid-wood.reference.cleat-25", "version": "0.1.0" }
+    {
+      "id": "plywood.reference.nominal-18",
+      "version": "0.1.0"
+    },
+    {
+      "id": "solid-wood.reference.cleat-25",
+      "version": "0.1.0"
+    }
   ],
-  "finishes": [{ "id": "finish.unselected", "version": "0.1.0" }],
+  "finishes": [
+    {
+      "id": "finish.unselected",
+      "version": "0.1.0"
+    }
+  ],
   "hardware": [
-    { "id": "bracket.corner.38mm", "version": "0.1.0" },
-    { "id": "screw.wood.no8-half-inch", "version": "0.1.0" },
-    { "id": "screw.wood.unselected", "version": "0.1.0" },
-    { "id": "adhesive.wood-glue", "version": "0.1.0" },
-    { "id": "grommet.cable.60mm", "version": "0.1.0" },
-    { "id": "fastener.frame-attachment", "version": "0.1.0" }
+    {
+      "id": "bracket.corner.38mm",
+      "version": "0.1.0"
+    },
+    {
+      "id": "screw.wood.no8-half-inch",
+      "version": "0.1.0"
+    },
+    {
+      "id": "screw.wood.unselected",
+      "version": "0.1.0"
+    },
+    {
+      "id": "adhesive.wood-glue",
+      "version": "0.1.0"
+    },
+    {
+      "id": "grommet.cable.60mm",
+      "version": "0.1.0"
+    },
+    {
+      "id": "fastener.frame-attachment",
+      "version": "0.1.0"
+    }
   ],
-  "jointModules": [{ "id": "joint.butt-corner-brace", "version": "0.1.0" }],
+  "jointModules": [
+    {
+      "id": "joint.butt-corner-brace",
+      "version": "0.1.0"
+    }
+  ],
   "requiredOperations": ["profile-cut", "drill"],
   "specialTooling": [],
   "fixtures": {
@@ -194,11 +252,13 @@
   "reviewConditions": [
     "Founder and an experienced furniture professional review ADR-018 before any coupon is cut (SPEC §29.5 condition 5).",
     "Any change to measured thickness regenerates thickness-sensitive geometry and needs supplier reconfirmation.",
-    "A managed kit needs factory-installed fittings; the ported joint drills at assembly (SPEC §13.3)."
+    "A managed kit needs factory-installed fittings; the ported joint drills at assembly (SPEC §13.3).",
+    "Monitor support on the static carcass (clamp zones, any local reinforcement) needs a furniture professional's load-path review under P0-02 before it is designed."
   ],
   "knownLimitations": [
     "Static carcass only: the hinged lid, apron, hinge, gas springs, strut studs, and lock-open supports are excluded (SPEC §4.5).",
-    "The load-spreading rails and stud doublers listed in SPEC §4.6 are not generated: the source mounts them to the excluded lid or to the gas-spring zones. See ADR-019.",
+    "The load-spreading rails and stud doublers belong to the mechanism variant: the rails and upper doublers mount on the excluded lid, and the lower doublers only reinforce gas-spring bracket zones (ADR-019).",
+    "No monitor support. Without the rails, monitors would need a clamp-mounted arm, which puts a concentrated clamping load on an 18 mm plywood edge. Whether the carcass needs local reinforcement at a clamp zone is a load-path question for P0-02; no clamp zone is defined.",
     "No legs: requires a separately purchased frame. Self-supporting is undesigned (SPEC §4.6).",
     "Brace positions are given by the source only for the side-to-floor joints; elsewhere they are marked at assembly.",
     "No accessories or equipment envelopes are evaluated."

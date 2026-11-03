@@ -56,7 +56,7 @@ describe("domain commands", () => {
     });
     expect(revision.spec.parameters).toMatchObject({
       width: 1650,
-      depth: 650,
+      depth: 629,
       frame: { topHeightMm: null },
     });
     expect(revision.spec.materialSelection.stockThicknessMeasuredMm).toBeNull();

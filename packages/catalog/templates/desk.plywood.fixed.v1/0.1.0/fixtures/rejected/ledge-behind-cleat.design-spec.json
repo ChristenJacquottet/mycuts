@@ -8,7 +8,7 @@
   "coordinateSystem": "right-handed-z-up",
   "parameters": {
     "width": 1650,
-    "depth": 650,
+    "depth": 629,
     "wellHeight": 110,
     "runningGap": 3,
     "ledgeFrontFromBack": 40,
