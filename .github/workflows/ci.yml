@@ -1,0 +1,36 @@
+# Pull request and main-branch checks (SPEC §21.1). Runs on macOS arm64, the one platform the
+# local workflow has been tested on (ADR-015). No secrets, credentials, or network services are
+# used beyond fetching pinned dependencies.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: "0.7.8"
+      - uses: extractions/setup-just@v4
+        with:
+          just-version: "1.46.0"
+      - run: just setup
+      - run: just test
+      - run: just build-reference
+      - run: just verify-artifacts
+      - name: Dependency license inventory
+        run: just licenses

@@ -81,6 +81,8 @@ CLI and the MCP server, on macOS arm64.
 | Assembly sequence expects drilling, which §13.3 forbids for a paid kit | Kit-ready assembly; `assembly.no-customer-drilling` fails | Factory-installed fittings derived by the joint module; a design change | 2026-11-02 |
 | Cloudflare account and model credential unavailable | The non-local part of P0-04 | Founder provisions them when Phase 3 begins | 2026-11-02 |
 | P0-04 local stub-model spike not started | Early evidence on Pi reconnect and replay | In scope and unblocked; deprioritized behind the Phase 1 gate. Start from ADR-013 | 2026-11-02 |
+| CI workflow never run | Evidence that `.github/workflows/ci.yml` works on GitHub's macOS runner | The founder pushes the branch to the designated remote; this run did not push (§29.1) | 2026-11-02 |
+| OpenCascade license not declared by the OCP wheel | Distributing a container image or bundled binaries | `cadquery-ocp-novtk` declares Apache-2.0 but bundles 77 native libraries, including OpenCascade 8.0.1 (`libTK*`). Review OpenCascade's upstream license and the other bundled libraries before distribution. JS dependencies (MIT 81, ISC 7, BSD 3) and Python metadata are otherwise permissive (`just licenses`) | 2026-11-02 |
 | CAD asset and documentation licenses undecided | Public distribution of the template's design assets | Founder decision (§24.3); `NOTICE` says so | 2026-11-02 |
 
 The joint strategy is not a blocker: it is ported from the founder's existing design per
