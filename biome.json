@@ -7,14 +7,14 @@
   },
   "files": {
     "includes": [
-      "**",
+      "apps/**",
+      "packages/**",
+      "scripts/**",
+      "*.json",
+      "*.ts",
       "!**/node_modules",
-      "!services",
-      "!docs/reference",
       "!**/generated",
-      "!**/fixtures",
-      "!examples",
-      "!**/*.md"
+      "!**/fixtures"
     ]
   },
   "formatter": {

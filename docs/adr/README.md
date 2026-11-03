@@ -61,3 +61,4 @@ The observation that would make this decision wrong.
 | [017](ADR-017-schema-bindings.md) | Schema binding strategy | Accepted |
 | [018](ADR-018-ported-joint-strategy.md) | Ported joint strategy: butt joints with face-mounted corner braces | Accepted for software; not reviewed |
 | [019](ADR-019-static-carcass-part-set.md) | Static carcass part set: rails and stud doublers not generated | Interim; needs founder confirmation |
+| [020](ADR-020-identity-and-local-storage.md) | Build identity, canonical serialization, and local project storage | Accepted |

@@ -12,10 +12,42 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
 
 ### Added
 
+- A local workflow that configures, builds, inspects, and exports the reference desk with no
+  account or key, through both a CLI (`apps/cli`) and a stdio MCP server (`apps/mcp`) that call
+  the same domain commands.
+- Template `desk.plywood.fixed.v1@0.1.0`: the static carcass of the founder's transformer desk
+  (back, two sides, floor, rear ledge, ledge cleat), ported from the reference design with its
+  cut list reproduced exactly. It is unqualified, its orderable domain is empty, and every
+  package says so.
+- Manufacturing packages with per-part STEP and DXF, a preview GLB, `bom.csv`, `hardware.csv`,
+  an assembly plan, resolved design, check report, provenance, README, and a hashed manifest
+  that lists the documents still required. Every export is re-opened and checked before a build
+  succeeds.
+- Structured checks that keep `unknown` and `review_required` distinct from `pass`, and report
+  which manufacturing and order gates each blocks. Measured stock thickness, the frame
+  interface, and the bracket hole pattern are required unknowns, never defaults.
+- Invalid changes are refused with the field and the reason, for example a width over the
+  source's stated maximum or a ledge too shallow for its cleat.
+- Immutable revisions with conflict detection, idempotent retries by operation ID, reused builds
+  for identical inputs, and recovery from a writer that stops mid-build.
+- `mycuts verify` re-checks any exported package against its manifest.
+- Canonical JSON Schemas shared by TypeScript and Python, with fixtures both languages accept and
+  reject identically.
+- The P0-03 CAD export spike (`docs/research/`) and ADR-015 to ADR-020.
 - Architecture decision records for the twelve baseline decisions in `SPEC.md` §28.2.
 - An autonomous implementation scope, a Phase 1 scope freeze, a verification convention, and a
   founder decision record in `SPEC.md` §29, so implementation work can proceed unsupervised
   within stated limits.
+
+### Known limitations
+
+- Only macOS on Apple silicon has been tested.
+- DXF files are semantically, not byte-for-byte, reproducible between runs.
+- The load-spreading rails and stud doublers listed in SPEC §4.6 are not generated; ADR-019 asks
+  the founder where they belong on a static carcass.
+- The joint drills at assembly, which a paid kit forbids; the check
+  `assembly.no-customer-drilling` fails until the joint derives factory-installed fittings.
+- No shop has reviewed the files or the DXF layer convention.
 
 ### Decided
 
@@ -38,4 +70,4 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
   bill of materials, sheet layout, verification record, and assembly sequence, with provenance
   and hashes. Inputs only; nothing in the build consumes or executes them.
 
-Nothing is implemented yet. No template is qualified, and no configuration is orderable.
+No template is qualified, and no configuration is orderable.
