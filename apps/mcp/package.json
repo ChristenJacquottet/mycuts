@@ -1,0 +1,16 @@
+{
+  "name": "@mycuts/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "mycuts-mcp": "./src/main.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@mycuts/domain": "workspace:*",
+    "@mycuts/fabrication-sdk": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

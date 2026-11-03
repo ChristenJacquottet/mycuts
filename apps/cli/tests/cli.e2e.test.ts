@@ -1,0 +1,152 @@
+// End to end through the real CLI: every step is a separate process, persisted state is read
+// back from disk by a different process than wrote it, and exports are re-opened by both the
+// TypeScript verifier and the Python engine (SPEC §29.3).
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+const repo = fileURLToPath(new URL("../../../", import.meta.url));
+const cli = join(repo, "apps/cli/src/main.ts");
+const python = join(repo, "services/cad-engine/.venv/bin/python");
+
+function run(...args: string[]) {
+  const done = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", cwd: repo });
+  return { code: done.status, stdout: done.stdout, stderr: done.stderr };
+}
+
+function json<T = any>(...args: string[]): T {
+  const out = run(...args, "--json");
+  expect(out.code, out.stderr).toBe(0);
+  return JSON.parse(out.stdout) as T;
+}
+
+const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"));
+
+describe("CLI workflow", () => {
+  const work = mkdtempSync(join(tmpdir(), "mycuts-cli-"));
+  const dir = join(work, "desk");
+
+  it("configures, builds, inspects, and exports the reference desk, with state re-read from disk", () => {
+    const created = json("init", dir, "--template", "desk.plywood.fixed.v1");
+    const onDisk = readJson(join(dir, "revisions", `${created.revision.revisionId}.json`));
+    expect(onDisk).toEqual(created.revision);
+    expect(readJson(join(dir, "mycuts-project.json")).headRevisionId).toBe(
+      created.revision.revisionId,
+    );
+
+    const rejected = run("configure", dir, "--width-mm", "1700");
+    expect(rejected.code).toBe(1);
+    expect(rejected.stderr).toContain("UNSUPPORTED_CONFIGURATION");
+    expect(rejected.stderr).toContain("parameters.width");
+    const ledge = run("configure", dir, "--ledge-front-mm", "40");
+    expect(ledge.code).toBe(1);
+    expect(ledge.stderr).toMatch(/rear ledge would be 22 mm deep/);
+    expect(json("history", dir)).toHaveLength(1);
+
+    const built = json("build", dir);
+    expect(built.build.state).toBe("succeeded");
+    const record = readJson(join(dir, "builds", built.build.buildId, "build.json"));
+    expect(record).toEqual(built.build);
+
+    const inspected = json("inspect", dir);
+    expect(inspected.design.revision).toEqual(onDisk);
+    expect(inspected.bom.parts.find((p: any) => p.partId === "floor").sizeMm).toEqual({
+      length: 1614,
+      width: 611,
+      thickness: 18,
+    });
+    expect(
+      inspected.bom.hardware.find((h: any) => h.hardwareId === "bracket.corner.38mm")
+        .requiredQuantity,
+    ).toBe(14);
+
+    const validation = json("validate", dir);
+    expect(validation.configuration.ok).toBe(true);
+    expect(validation.gates.blockingOrder).toContain("qualification.template-status");
+    expect(validation.checks.find((c: any) => c.checkId === "export.dxf-roundtrip").status).toBe(
+      "pass",
+    );
+
+    const exported = json("export", dir, "--output", join(work, "package"));
+    expect(exported.qualification).toBe("unqualified");
+    expect(exported.requiredNotPresent.map((r: any) => r.path)).toContain(
+      "drawings/shop-drawings.pdf",
+    );
+    expect(json("verify", join(work, "package")).manifestSha256).toBe(exported.manifestSha256);
+
+    const reopened = spawnSync(
+      python,
+      ["-m", "fabrication", "verify", "--package", join(work, "package")],
+      {
+        encoding: "utf8",
+        cwd: join(repo, "services/cad-engine"),
+      },
+    );
+    expect(reopened.status, reopened.stderr).toBe(0);
+    expect(JSON.parse(reopened.stdout).checks.map((c: any) => c.status)).toEqual([
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+    ]);
+
+    const dxf = join(work, "package", "parts", "floor.dxf");
+    writeFileSync(dxf, readFileSync(dxf, "utf8").replace("1614", "1615"));
+    const tampered = run("verify", join(work, "package"));
+    expect(tampered.code).toBe(1);
+    expect(tampered.stderr).toContain("ARTIFACT_INTEGRITY");
+  });
+
+  it("changes geometry, quantities, and assembly data consistently when a dimension changes", () => {
+    const before = json("bom", dir);
+    json("configure", dir, "--width-mm", "1500");
+    json("build", dir);
+    const after = json("bom", dir);
+    const length = (bom: any, id: string) =>
+      bom.parts.find((p: any) => p.partId === id).sizeMm.length;
+    expect([
+      length(after, "back"),
+      length(after, "floor"),
+      length(after, "rear-ledge"),
+      length(after, "ledge-cleat"),
+    ]).toEqual([1500, 1464, 1464, 1464]);
+    expect(length(after, "side")).toBe(length(before, "side"));
+    expect(after.hardware).toEqual(before.hardware);
+    const ledge = json("inspect", dir, "--part", "rear-ledge");
+    expect(
+      ledge.operations.filter((o: any) => o.type === "drill").map((o: any) => o.centerMm[0]),
+    ).toEqual([357, 1107]);
+  });
+
+  it("refuses a stale revision and replays a retried operation", () => {
+    const history = json("history", dir);
+    const stale = run(
+      "configure",
+      dir,
+      "--depth-mm",
+      "640",
+      "--expected-revision",
+      history[0].revisionId,
+    );
+    expect(stale.code).toBe(1);
+    expect(stale.stderr).toContain("REVISION_CONFLICT");
+
+    const first = json("configure", dir, "--depth-mm", "640", "--operation-id", "op-cli-retry");
+    const retry = json("configure", dir, "--depth-mm", "640", "--operation-id", "op-cli-retry");
+    expect(retry.replayed).toBe(true);
+    expect(retry.revision).toEqual(first.revision);
+    const reused = run("configure", dir, "--depth-mm", "630", "--operation-id", "op-cli-retry");
+    expect(reused.code).toBe(1);
+    expect(reused.stderr).toContain("IDEMPOTENCY_CONFLICT");
+    expect(json("history", dir)).toHaveLength(history.length + 1);
+  });
+
+  it("refuses to export a revision that has not been built", () => {
+    const out = run("export", dir, "--output", join(work, "unbuilt"));
+    expect(out.code).toBe(1);
+    expect(out.stderr).toContain("NO_SUCCESSFUL_BUILD");
+  });
+});
