@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mycuts.invalid/schemas/provenance.schema.json",
+  "title": "Provenance",
+  "description": "Schema, template, catalog, rule-set, compiler, and kernel versions behind one build (SPEC §9.4, §9.6).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "projectId",
+    "revisionId",
+    "buildId",
+    "buildKey",
+    "inputSha256",
+    "specSha256",
+    "template",
+    "catalog",
+    "jointModules",
+    "ruleSetVersion",
+    "toolchain",
+    "exportSettings"
+  ],
+  "properties": {
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+    "projectId": { "$ref": "common.schema.json#/$defs/RecordId" },
+    "revisionId": { "$ref": "common.schema.json#/$defs/RecordId" },
+    "buildId": { "$ref": "common.schema.json#/$defs/RecordId" },
+    "buildKey": { "$ref": "common.schema.json#/$defs/Sha256" },
+    "inputSha256": { "$ref": "common.schema.json#/$defs/Sha256" },
+    "specSha256": { "$ref": "common.schema.json#/$defs/Sha256" },
+    "template": { "$ref": "common.schema.json#/$defs/PinnedRef" },
+    "catalog": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "id", "version", "sha256"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["template", "material", "hardware"] },
+          "id": { "$ref": "common.schema.json#/$defs/SemanticId" },
+          "version": { "$ref": "common.schema.json#/$defs/Semver" },
+          "sha256": { "$ref": "common.schema.json#/$defs/Sha256" }
+        }
+      }
+    },
+    "jointModules": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/VersionedRef" }
+    },
+    "ruleSetVersion": { "$ref": "common.schema.json#/$defs/Semver" },
+    "toolchain": { "$ref": "#/$defs/Toolchain" },
+    "exportSettings": { "$ref": "#/$defs/ExportSettings" }
+  },
+  "$defs": {
+    "Toolchain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["compiler", "compilerVersion", "python", "packages", "platform", "imageDigest"],
+      "properties": {
+        "compiler": { "type": "string", "const": "mycuts-cad-engine" },
+        "compilerVersion": { "$ref": "common.schema.json#/$defs/Semver" },
+        "python": { "type": "string" },
+        "packages": {
+          "description": "Exact installed versions of the geometry and export dependencies.",
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "platform": { "type": "string" },
+        "imageDigest": {
+          "description": "Container image digest; null for a native local run.",
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "ExportSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lengthUnit",
+        "stepTimestamp",
+        "dxfVersion",
+        "dxfConvention",
+        "cutterCompensation",
+        "gltf"
+      ],
+      "properties": {
+        "lengthUnit": { "type": "string", "const": "mm" },
+        "stepTimestamp": {
+          "description": "Fixed STEP header timestamp so identical inputs give identical bytes; build time lives in the build record.",
+          "type": "string"
+        },
+        "dxfVersion": { "type": "string" },
+        "dxfConvention": { "$ref": "common.schema.json#/$defs/VersionedRef" },
+        "cutterCompensation": { "type": "string", "const": "none-applied" },
+        "gltf": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["unit", "upAxis", "transform", "linearDeflectionMm", "angularDeflectionRad"],
+          "properties": {
+            "unit": { "type": "string", "const": "m" },
+            "upAxis": { "type": "string", "const": "+Y" },
+            "transform": { "type": "string" },
+            "linearDeflectionMm": { "type": "number", "exclusiveMinimum": 0 },
+            "angularDeflectionRad": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "0.1.0",
+  "buildId": "bld_0000000000000001",
+  "projectId": "prj_0000000000000000",
+  "revisionId": "rev_0000000000000001",
+  "buildKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "inputSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "state": "queued",
+  "attempt": 1,
+  "createdAt": "2026-11-02T00:00:00Z",
+  "startedAt": null,
+  "finishedAt": null,
+  "packagePath": null,
+  "manifestSha256": null,
+  "summary": null,
+  "diagnostics": []
+}

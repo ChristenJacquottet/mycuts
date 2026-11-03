@@ -1,0 +1,17 @@
+{
+  "checkId": "material.measured-thickness",
+  "ruleVersion": "0.1.0",
+  "layer": "fit",
+  "status": "unknown",
+  "severity": "blocker",
+  "scope": "configuration",
+  "affectedIds": [],
+  "observed": null,
+  "expected": "A measured stock thickness",
+  "evidenceRef": null,
+  "explanation": "Nominal 18 mm is not a measurement.",
+  "blocksGates": [
+    "manufacturing",
+    "order"
+  ]
+}
