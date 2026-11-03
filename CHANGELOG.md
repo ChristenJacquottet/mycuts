@@ -28,7 +28,14 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
   review before anything physical is committed.
 - The first physical build is the static carcass. The transforming mechanism is deferred as a
   custom lifting mechanism under §3.3 and a safety-critical assembly under §2.4.
-- The reference template is fixed height; the purchased-frame interface is the first declared
-  variant. Phase 2 starts with fit coupons, then the desk.
+- Support is a declared interface rather than a fixed assumption: the source design has no legs
+  and mounts to a purchased frame. Phase 2 builds the frame-mounted variant; a self-supporting
+  variant is new design work. Phase 2 starts with fit coupons, then the desk.
+
+### Added
+
+- Reference material under `docs/reference/transformer-desk/`: the parameter contract, cut list,
+  bill of materials, sheet layout, verification record, and assembly sequence, with provenance
+  and hashes. Inputs only; nothing in the build consumes or executes them.
 
 Nothing is implemented yet. No template is qualified, and no configuration is orderable.

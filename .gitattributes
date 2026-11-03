@@ -1,0 +1,4 @@
+# Imported reference material is stored byte-exact so the hashes recorded in
+# docs/reference/transformer-desk/README.md stay verifiable. Do not normalise
+# line endings, and do not apply whitespace checks to files we did not author.
+docs/reference/transformer-desk/** -text -whitespace

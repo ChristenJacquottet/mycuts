@@ -193,7 +193,7 @@ Working template identifier: `desk.plywood.fixed.v1`.
 
 The first family should use a small number of flat panels, one selected joint/hardware strategy, and a visibly intentional design. Its geometry, parameters, and hardware vocabulary come from the existing founder design described in §4.5, not from an invented starting point.
 
-A fixed-height structure is the reference. The founder's own design already sits on a purchased frame, so the desktop-to-frame interface is the first declared template variant rather than a hypothetical one; it carries its own constraints and its own qualification, and it does not block the fixed-height reference.
+Support is a declared interface rather than a fixed assumption, carried by the `supportVariant` parameter in §9.3. The source design has no legs: it is a carcass bolted to a separately purchased used electric standing-desk frame, which its own bill of materials excludes. §4.6 records how the two support variants divide, which one Phase 2 builds, and which one a managed kit still needs.
 
 A monitor riser or small shelf may serve as a lower-cost companion example, reusing the same material and fabrication conventions. It comes after the desk. Fit coupons under P2-01 are the cheap rehearsal for stock variation, tooling, and joint fit, and they are what Phase 2 starts with.
 
@@ -270,6 +270,18 @@ template variant. It is not what the first qualification effort should attempt.
 | Fixed ledge | 1 | Rear support, cleat-backed |
 | Load-spreading rails | 2 | Equipment mounting, VESA pattern |
 | Stud doublers | 4 | Local reinforcement at fixings |
+
+**Support variants**
+
+| Variant | Status | Note |
+| --- | --- | --- |
+| Frame-mounted | What the source provides; Phase 2 builds this | Requires a separately purchased frame. The attachment pattern, minimum height, and permitted desktop mass are required unknowns until a specific frame is measured. |
+| Self-supporting | Required before a managed kit; not yet designed | §18.1 requires a managed kit to be complete, and a kit cannot assume the customer supplies a used frame. This is new design work for P0-02, not something to lift from the source. |
+
+Work-surface height follows from the frame rather than from a leg length: the source records
+work surface at frame height plus one sheet thickness, and notes that many used frames cannot
+descend far enough for a low dining-height top. A height target is therefore a constraint on
+frame selection, not a free parameter, until the self-supporting variant exists.
 
 The static subset above is the Phase 1 and Phase 2 reference. Panels are butt-jointed and
 mechanically fastened, so the joint module in §29.5 has a real candidate to implement rather than
@@ -2023,7 +2035,7 @@ Published galleries must not accidentally publish private design history or cust
 | --- | --- | --- |
 | Brand and final repository name | Use working name until chosen and checked | Public launch |
 | Exact desk construction and joint | Review alternatives with fabricator/designer; a software placeholder is in force per §29.5 | Phase 0/2 |
-| Fixed-height versus purchased-frame first build | Fixed-height reference; choose purchased frame if essential to actual use case | Phase 0 |
+| Self-supporting variant design | Required before a managed kit can be complete; the source design has no legs | P0-02 |
 | Founder's own desk versus a neutral reference build | Resolved 2026-11-02: static carcass is the reference, the transforming mechanism is a personal build, per §4.5 | Done |
 | Actual material/finish/hardware | Quote and test specific profiles | Phase 2 |
 | Qualified parameter/load envelope | Establish through appropriate review and evidence | Before any paid configuration |
@@ -2140,7 +2152,7 @@ Where an interim default is given, the agent proceeds on that default, records i
 | Decision | Blocks | Status for software work |
 | --- | --- | --- |
 | Reference template identity and joint system | P1-04 to P1-08 | Decided: ported from the founder's existing design, per §4.5 and §29.5 |
-| Fixed height versus purchased frame | Template parameter schema | Decided: fixed-height reference, frame interface as first variant, per §29.5 |
+| Support variant and height strategy | Template parameter schema | Decided: support is a declared interface; frame-mounted first, self-supporting is new design work, per §4.6 |
 | Measured stock thickness and material properties | Qualification envelope, thickness-sensitive fits | Blocked; software represents them as required unknowns per §9.2 |
 | Whether the hosted MVP includes the conversational agent | P3-04, `apps/agent` | Included, on Pi Durable; see §29.5 and ADR-013 |
 | Hosted persistence, auth, storage, and queue stack | P3-01, P3-02 | Pending founder decision; not a Phase 1 concern |
@@ -2162,7 +2174,7 @@ Decisions resolved outside this specification are recorded here with their date 
 | 2026-11-02 | The software license is Apache-2.0 | `LICENSE` and `NOTICE` are written in P1-01 and a dependency license inventory runs in CI |
 | 2026-11-02 | The reference family derives from the founder's existing `transformer-desk-windows` FreeCAD project | §4.5 and §4.6 record what carries over; the agent no longer proposes a joint strategy |
 | 2026-11-02 | The first physical build is the static carcass subset, not the transforming mechanism | The mechanism stays the founder's personal build and a candidate later variant, per §4.5 |
-| 2026-11-02 | The reference template is fixed height; the purchased-frame interface is the first declared variant | The founder's design already assumes a frame, so the variant is scoped rather than hypothetical |
+| 2026-11-02 | Support is a declared interface, not a fixed assumption | The source has no legs. Phase 2 builds the frame-mounted variant; a self-supporting variant is new design work for P0-02, per §4.6 |
 | 2026-11-02 | Phase 2 starts with fit coupons, then the desk; the monitor riser comes later | Confirms §4.1; the riser is not a prerequisite |
 
 **Conditions on the joint strategy**

@@ -55,6 +55,16 @@ over as required unknowns, not as defaults.
 - The source is FreeCAD and the compiler is build123d per ADR-003. The model is reference
   geometry to port, not a runtime dependency; the compiler keeps a headless, container-friendly
   kernel with no GUI dependency.
+- The source design has no legs. It is a carcass bolted to a separately purchased used electric
+  standing-desk frame that its own bill of materials excludes. Support therefore becomes a
+  declared interface rather than a fixed assumption: Phase 2 builds the frame-mounted variant,
+  and a self-supporting variant is new design work for P0-02, because §18.1 does not let a
+  managed kit assume the customer supplies a used frame. §4.6 records the split.
+- The source's assembly sequence expects the builder to drill. That suits the founder's own
+  build and conflicts with §13.3, which forbids a paid kit customer from cutting, drilling, or
+  sanding. Reaching a kit means factory-installed fittings, which is a design change.
+- The reference files are imported under `docs/reference/transformer-desk/` with recorded
+  hashes. They are inputs, not product, and nothing in the build consumes or executes them.
 
 ## Revisit when
 

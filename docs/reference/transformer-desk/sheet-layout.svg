@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2550 2800"><rect width="2550" height="2800" fill="#f5f3ee"/>
+<text x="30" y="60" font-size="35">Sheet A — 2440 × 1220 mm, 4 mm kerf, dimensions nominal</text><rect x="30" y="80" width="2440" height="1220" fill="#e5dccb" stroke="#333"/>
+<rect x="30" y="80" width="1650" height="517" fill="#bfa681" stroke="#453"/><text x="38" y="107" font-size="22">LidTop 1650 × 517</text>
+<rect x="30" y="601" width="1650" height="128" fill="#bfa681" stroke="#453"/><text x="38" y="628" font-size="22">Apron 1650 × 128</text>
+<rect x="30" y="733" width="1650" height="146" fill="#bfa681" stroke="#453"/><text x="38" y="760" font-size="22">Back 1650 × 146</text>
+<rect x="30" y="883" width="1614" height="112" fill="#bfa681" stroke="#453"/><text x="38" y="910" font-size="22">RearLedge 1614 × 112</text>
+<rect x="1684" y="80" width="611" height="125" fill="#bfa681" stroke="#453"/><text x="1692" y="107" font-size="22">SideL 611 × 125</text>
+<rect x="1684" y="209" width="611" height="125" fill="#bfa681" stroke="#453"/><text x="1692" y="236" font-size="22">SideR 611 × 125</text>
+<text x="30" y="1430" font-size="35">Sheet B — 2440 × 1220 mm, 4 mm kerf, dimensions nominal</text><rect x="30" y="1450" width="2440" height="1220" fill="#e5dccb" stroke="#333"/>
+<rect x="30" y="1450" width="1614" height="611" fill="#bfa681" stroke="#453"/><text x="38" y="1477" font-size="22">Floor 1614 × 611</text>
+<rect x="30" y="2065" width="1450" height="70" fill="#bfa681" stroke="#453"/><text x="38" y="2092" font-size="22">RailRear 1450 × 70</text>
+<rect x="30" y="2139" width="1450" height="70" fill="#bfa681" stroke="#453"/><text x="38" y="2166" font-size="22">RailFront 1450 × 70</text>
+<rect x="1648" y="1450" width="100" height="70" fill="#bfa681" stroke="#453"/><text x="1656" y="1477" font-size="22">StudPadL 100 × 70</text>
+<rect x="1752" y="1450" width="100" height="70" fill="#bfa681" stroke="#453"/><text x="1760" y="1477" font-size="22">StudPadR 100 × 70</text>
+<rect x="1648" y="1524" width="80" height="60" fill="#bfa681" stroke="#453"/><text x="1656" y="1551" font-size="22">UpperPadL 80 × 60</text>
+<rect x="1732" y="1524" width="80" height="60" fill="#bfa681" stroke="#453"/><text x="1740" y="1551" font-size="22">UpperPadR 80 × 60</text>
+</svg>

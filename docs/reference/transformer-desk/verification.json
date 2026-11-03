@@ -1,0 +1,60 @@
+{
+  "status": "PASS_GEOMETRY_NOT_STRUCTURAL_CERTIFICATION",
+  "platform": "Windows-10-10.0.19045",
+  "freecad_version": [
+    "1",
+    "1",
+    "3",
+    "20260725 (Git shallow)",
+    "Unknown",
+    "2026/07/25 04:52:02",
+    "grafted,grafted",
+    "145529fe741292ff0b3977a01195bf0247425794"
+  ],
+  "sweep_angles": 83,
+  "step_degrees": 1,
+  "pair_checks": 30959,
+  "volume_tolerance_mm3": 0.01,
+  "closed": {
+    "angle": 0,
+    "moving_mass_kg": 24.189980000000006,
+    "gravity_Nm": 65.40921175041049,
+    "length_mm": 345.2535300326414,
+    "spring_arm_m": 0.11678374438688004,
+    "neutral_force_per_spring_N": 280.0441623695653,
+    "tangential_hand_kgf": 1.3760722761590922,
+    "vertical_hand_kgf": 1.3760951765796439,
+    "unassisted_vertical_hand_kgf": 12.826698788461536
+  },
+  "open": {
+    "angle": 82,
+    "moving_mass_kg": 24.189980000000006,
+    "gravity_Nm": 19.833308595335374,
+    "length_mm": 499.2994707652744,
+    "spring_arm_m": 0.06911972627563227,
+    "neutral_force_per_spring_N": 143.47068242317016,
+    "tangential_hand_kgf": -2.887818562110629,
+    "vertical_hand_kgf": -19.931966608457742,
+    "unassisted_vertical_hand_kgf": 26.843810853184774
+  },
+  "metrics": {
+    "minimum_back_y_mm": 133.0,
+    "keyboard_clearance_mm": 10.0,
+    "screen_centre_height_above_floor_mm": 1091.1891299511863,
+    "horizontal_eye_to_screen_centre_mm": 635.4463561021619,
+    "horizontal_eye_to_glass_centre_mm": 608.2139842117687,
+    "floor_height_mm": 730.0,
+    "closed_top_height_at_same_frame_setting_mm": 858.0
+  },
+  "exclusions": [
+    "Hinge leaves/pin intentional joints are reference envelopes",
+    "Ball bracket and screw detail must match selected hardware",
+    "No structural FEA, proof load, stability certification, cable-flex simulation or actual hardware fit"
+  ],
+  "unresolved": [
+    "Monitor envelope, weight and VESA screw engagement",
+    "Frame support/attachment and minimum height",
+    "Selected hinge load capacity and geometry",
+    "Gas spring product force curve and physical lock-open supports"
+  ]
+}

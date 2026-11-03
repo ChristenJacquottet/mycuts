@@ -1,0 +1,14 @@
+item,quantity,unit_budget_usd,unit_high_usd,line_budget_usd,price_status,source
+"Sanded plywood, measured ~18 mm, 4 x 8 ft",2,60,75,120,Allowance; local price unavailable,https://www.homedepot.com/p/100061386
+Uncut 48 inch continuous hinge; capacity to confirm,1,16.77,35,16.77,"Observed $16.77 on 2026-09-06; candidate, not capacity-approved",https://www.homedepot.com/p/314150989
+"1.5 inch corner braces, four-pack",6,4.97,4.97,29.82,Observed $4.97 per pack on 2026-09-06,https://www.homedepot.com/p/327600279
+"Gas springs with ball brackets, pair, BUY LAST",1,50,100,50,Allowance; force and SKU unselected,https://www.gasspringsshop.com/configurator/
+"Positive lock-open supports / compatible locking sleeves, pair",1,25,65,25,"Allowance; required, exact product unselected",
+"Through bolts, washers, locknuts, VESA screws and spacers",1,22,35,22,Allowance; monitor engagement determines VESA screws,
+Short wood screws and glue,1,14,20,14,Allowance; no supplied long screws through 18 mm faces,
+"Store-cut solid wood ledge cleat, 25 x 25 x 1614 mm",1,6,10,6,"Allowance; supplier cuts stock, no home ripping",
+Sandpaper and wipe-on finish,1,18,30,18,Allowance; finish both faces and edges,
+"Cable grommets, P-clips and bumpers",1,10,18,10,Allowance; power strip reused,
+Closed latch and small pull,1,6,12,6,Allowance,
+Camera 1/4-20 through-bolt / small mounting bracket,1,8,15,8,Allowance; camera and ballhead reused,
+Store cutting service,1,15,35,15,Allowance; precision and minimum strip widths must be quoted,

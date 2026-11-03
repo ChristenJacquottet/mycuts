@@ -1,0 +1,10 @@
+part,description,quantity,sheet,length_mm,width_mm,thickness_mm,length_in,width_in
+LidTop,Lid top,1,A,1650.0,517.0,18.0,64.9606,20.3543
+Apron,Moving front apron,1,A,1650.0,128.0,18.0,64.9606,5.0394
+Back,Fixed back,1,A,1650.0,146.0,18.0,64.9606,5.748
+SideL,Fixed sides,2,A,611.0,125.0,18.0,24.0551,4.9213
+RearLedge,Fixed ledge,1,A,1614.0,112.0,18.0,63.5433,4.4094
+Floor,Working floor,1,B,1614.0,611.0,18.0,63.5433,24.0551
+RailRear,VESA load-spreading rails,2,B,1450.0,70.0,18.0,57.0866,2.7559
+StudPadL,Fixed stud doubler,2,B,100.0,70.0,18.0,3.937,2.7559
+UpperPadL,Upper stud doubler,2,B,80.0,60.0,18.0,3.1496,2.3622
