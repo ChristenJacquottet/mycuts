@@ -22,6 +22,8 @@ All application commands, schemas, endpoints, environment variables, package nam
 
 This specification authorizes planning only. Creating repositories, deploying infrastructure, publishing a project, contacting suppliers, accepting contracts, and placing fabrication orders are separate execution tasks. The intended repository belongs to the founder or the venture, using its own accounts and infrastructure.
 
+When the founder grants implementation authorization, §29.1 defines exactly what an implementation agent may do unsupervised, what still requires a per-action approval, and when it must stop and record a blocker. §29.2 freezes the scope of the first phase, §29.4 lists the decisions an agent must not invent, and §29.5 records the decisions the founder has made. Those four subsections govern autonomous work; the rest of this document explains why.
+
 ### 0.1 Decision labels
 
 | Label | Meaning |
@@ -1989,6 +1991,112 @@ A proposed new feature must identify the customer outcome, phase, dependencies, 
 
 The following tickets are ordered work packages, not tasks already completed. Create issues in the actual repository only when repository execution is requested.
 
+### 29.1 Autonomous implementation scope
+
+A single implementation agent may be authorized to carry the software work forward without step-by-step supervision. This subsection defines how far that authorization reaches. It takes effect only when the founder grants implementation authorization; §0 otherwise still applies.
+
+**In scope without further approval**
+
+- Repository foundations, tooling, CI configuration, and the `justfile`.
+- Canonical schemas, fixtures, and the TypeScript and Python bindings for them.
+- The local repository adapter, domain commands, CAD compiler, checks, exports, BOM, and assembly plan.
+- CLI, SDK, and stdio MCP.
+- Tests, documentation, ADRs, and the persistent implementation plan.
+- Installing pinned dependencies and running local builds, tests, and containers.
+
+**Out of scope without explicit per-action authorization**
+
+- Spending money or provisioning any paid account, service, or infrastructure.
+- Contacting a supplier, designer, reviewer, or customer through any channel.
+- Creating public repositories, publishing packages or images, or deploying any environment.
+- Pushing to a remote the founder has not designated, or changing repository ownership or visibility.
+- Recording physical qualification, test evidence, supplier acceptance, prices, lead times, or availability.
+- Marking a template orderable, a configuration qualified, or a check reviewed by a person.
+
+**Required working artifacts**
+
+| Artifact | Purpose |
+| --- | --- |
+| `docs/implementation-plan.md` | The persistent plan: completed slices with verification evidence, open blockers, and the single next step |
+| `docs/adr/` | One file per consequential decision, including decisions the agent made itself |
+| `CHANGELOG.md` | User-visible behavior changes under `Unreleased` |
+| `justfile` | `just check` (format, lint, types, fast tests), `just test`, `just cad-test`, `just build-reference`, `just verify-artifacts` |
+
+`just check` must stay fast enough to run on every slice. Expensive geometry suites, container builds, and export round-trips belong in the other recipes.
+
+**Hard stop conditions**
+
+Work stops on a package and a blocker is recorded when progress requires credentials, a paid account, physical evidence, a commercial decision, or a decision listed in §29.4. The agent then continues on independent work. It does not fabricate a substitute for the missing input, and it does not quietly narrow a work package so the blocker disappears.
+
+Work is independent when it can be completed and verified with local tools, committed fixtures, and decisions already recorded in this specification or in an ADR. Everything else is blocked work and is named as such in the plan.
+
+### 29.2 Phase 1 scope freeze
+
+Phase 1 ends at the gate in §26.3. Until that gate is met, implementation is restricted to the following. Anything outside it is deferred, even where §8.1 shows a directory for it.
+
+**Packages and applications**
+
+| Create during Phase 1 | Defer |
+| --- | --- |
+| `packages/design-schema` | `packages/repositories/postgres` |
+| `packages/domain` | `packages/manufacturing`, `packages/sourcing`, `packages/commerce` |
+| `packages/repositories/local` and `packages/repositories/contract-tests` | `packages/viewer`, `packages/assembly-viewer`, `packages/ui` |
+| `packages/catalog` | `packages/observability` |
+| `packages/fabrication-sdk` | `apps/web`, `apps/agent` |
+| `services/cad-engine` | `supabase/`, `infra/cloudflare/` |
+| `apps/cli`, `apps/mcp` | |
+
+**Design objects**
+
+Implement `DesignSpec`, `DesignRevision`, `ResolvedDesign`, and `Build` only. `DesignBrief`, `FabricationSnapshot`, `ManufacturingRelease`, `Quote`, and `Order` are described in §9.1 for continuity and are not implemented in Phase 1. Do not create their types, tables, stub handlers, or placeholder state machines.
+
+**Artifacts**
+
+Phase 1 produces per-part STEP, per-part DXF, a preview GLB, `manifest.json`, `design-spec.json`, `resolved-design.json`, `checks.json`, `provenance.json`, `bom.csv`, `hardware.csv`, and `assembly-plan.json`. The manifest declares every other document listed in §14.1 as required for the intended workflow and not yet present. Shop drawing PDFs, rendered assembly guides, illustrations, packing plans, and label sheets are deferred to the phase that has a physical kit to describe.
+
+**Deliberately not built in Phase 1**
+
+Accounts, hosted persistence, queues, job supervisors, the web workspace, the agent harness, RFQs, quotes, orders, operator tooling, payment adapters, nesting, and remote MCP transport.
+
+### 29.3 Slice and verification convention
+
+Work proceeds as vertical slices. A slice is complete only when all of the following hold:
+
+1. The behavior works through at least one real interface, not only an internal function call.
+2. Persisted state is re-read from disk in a separate process and matches what was written.
+3. Generated artifacts are re-opened and checked for units, scale, identities, and required content.
+4. A test covering the changed behavior passes, and the relevant `just` recipe passes.
+5. `CHANGELOG.md` records the user-visible impact.
+6. The implementation plan records what was verified and, explicitly, what was not.
+
+A slice whose artifact nobody re-opened is not verified. A slice whose only evidence is a test asserting on in-memory values is not verified. Report the distinction between a working implementation, a test substitute, and an unverified assumption in the plan and in the commit message.
+
+### 29.4 Decisions an implementation agent must not invent
+
+Where an interim default is given, the agent proceeds on that default, records it as an assumption in an ADR, and keeps the affected code isolated behind the named identifier so the real decision replaces it without a rewrite. Where the status is blocked, the dependent work packages stop and the blocker is recorded.
+
+| Decision | Blocks | Status for software work |
+| --- | --- | --- |
+| Reference template identity and joint system | P1-04 to P1-08 | Pending founder decision; recorded in §29.5 when made |
+| Fixed height versus purchased frame | Template parameter schema | Fixed height, per §28.3 |
+| Measured stock thickness and material properties | Qualification envelope, thickness-sensitive fits | Blocked; software represents them as required unknowns per §9.2 |
+| Whether the hosted MVP includes the conversational agent | P3-04, `apps/agent` | Pending founder decision; not a Phase 1 concern |
+| Hosted persistence, auth, storage, and queue stack | P3-01, P3-02 | Pending founder decision; not a Phase 1 concern |
+| Node and Python runtime versions | P1-01 | Agent selects a currently supported release, pins it, and records ADR-013 |
+| Schema binding strategy | P1-02 | Agent decides between generated and hand-authored bindings, provided both languages validate the identical accepted and rejected fixtures, and records the reason |
+| Software, CAD asset, and documentation licenses | Public distribution | Apache-2.0 proposed for software per §24.3; assets unresolved and not required for Phase 1 |
+| Brand and final repository name | Public launch | Working name `mycuts` |
+
+### 29.5 Founder decision record
+
+Decisions resolved outside this specification are recorded here with their date and consequence, then propagated into the affected sections and ADRs. An agent reads this table as authoritative over any earlier default.
+
+| Date | Decision | Consequence |
+| --- | --- | --- |
+| — | None recorded yet | — |
+
+### 29.6 Work packages
+
 | ID | Work package | Dependencies | Acceptance evidence |
 | --- | --- | --- | --- |
 | P0-01 | Write founder/reference customer brief | None | Must-have features, measurements, intended equipment, budget hypothesis |
@@ -2006,7 +2114,7 @@ The following tickets are ordered work packages, not tasks already completed. Cr
 | P1-09 | Implement domain commands and worker adapter | P1-03, P1-05 | Same commands build local projects reliably |
 | P1-10 | Implement CLI, SDK, stdio MCP | P1-09 | External agent and CLI complete equivalent workflow |
 | P1-11 | Package no-key demo and quickstart | P1-07/08/10 | Independent installation/build success |
-| P2-01 | Manufacture/test joint coupons | P1 outputs | Actual stock/tooling/fit evidence |
+| P2-01 | Manufacture/test joint coupons | P0-02 | Actual stock/tooling/fit evidence |
 | P2-02 | Manufacture and inspect full kit | P2-01 | Reviewed physical result, cost and issue records |
 | P2-03 | Test assembly and packing/delivery | P2-02 | Observed unfamiliar assembly and delivery outcome |
 | P2-04 | Revise and qualify supported offering | P2-03 | Documented envelope, instructions, and release evidence |
@@ -2023,18 +2131,22 @@ The following tickets are ordered work packages, not tasks already completed. Cr
 | P6-01 | Automate highest-cost recurring bottleneck | Measured paid operations | Lower time/cost without lower quality |
 | P7-01 | Test one paid professional workflow | Repeated shop/customer demand | Paid repeated use by design partners |
 
-### 29.1 Implementation-agent working rules
+P2-01 depends on the selected construction strategy, not on the completed toolchain. Joint coupons can and should be cut from hand-authored geometry as soon as P0-02 selects a candidate, because stock variation, tooling, and fit results change what the compiler must encode. Do not treat physical learning as something that waits for software.
 
-1. Read `SPEC.md`, `AGENTS.md`, the applicable ADRs, and current implementation before editing.
-2. Implement a complete vertical slice before expanding the number of templates or services.
-3. Use the pinned dependency versions and verify upstream APIs rather than inventing methods.
-4. Keep production code distinct from illustrative fixtures and fake provider adapters.
-5. Never mark an unbuilt or unreviewed object as physically qualified.
-6. Run the tests relevant to changed contracts and physical outputs; report what was and was not verified.
-7. Do not place real fabrication orders, send supplier messages, charge customers, or deploy publicly without the applicable execution authorization.
-8. Record unresolved assumptions and update the spec/ADRs when decisions change.
-9. Preserve existing user work and repository ownership; do not create duplicate repos or overwrite unrelated files.
-10. Do not report a feature complete merely because a UI control exists. Verify the underlying persisted state and resulting artifacts.
+### 29.7 Implementation-agent working rules
+
+1. Read `SPEC.md`, `AGENTS.md`, `docs/adr/`, `docs/implementation-plan.md`, and the current implementation before editing.
+2. Implement a complete vertical slice before expanding the number of templates or services. Respect the Phase 1 scope freeze in §29.2.
+3. Use pinned dependency versions and verify upstream APIs against their documentation rather than inventing methods or configuration keys.
+4. Keep production code distinct from illustrative fixtures and fake provider adapters. A fixture's identifier must make its status obvious.
+5. Never mark an unbuilt or unreviewed object as physically qualified, and never populate a price, lead time, supplier capability, or availability field with an invented value.
+6. Run the tests relevant to changed contracts and physical outputs, and report what was and was not verified.
+7. Do not place fabrication orders, send supplier messages, charge customers, publish, or deploy without the applicable execution authorization in §29.1.
+8. Record unresolved assumptions in the plan, consequential ones in an ADR, and update this specification when a decision changes.
+9. Preserve existing user work and repository ownership; do not create duplicate repositories or overwrite unrelated files.
+10. Do not report a feature complete because a UI control or a passing unit test exists. Verify the persisted state and the resulting artifacts per §29.3.
+11. Update `docs/implementation-plan.md` at the end of every slice, before starting the next one, so an interrupted run can be resumed by a different agent from the repository alone.
+12. Commit in small, coherent Conventional Commits. State in the commit body what was verified and how, and name anything that remains an assumption.
 
 ## 30. Definition of done and sources
 
