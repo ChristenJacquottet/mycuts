@@ -21,12 +21,12 @@ merge, physical, or commercial work require a fresh explicit go-ahead.
 
 ## Next step
 
-Complete slice `W2` (fix `services/cad-engine/src/fabrication/cli.py` so `fabrication verify`
-returns a nonzero exit status when `ok` is `false`, verify valid and invalid packages in fresh
-processes, and repair the missing bare `astral-sh/setup-uv@v10` action ref in
-`.github/workflows/ci.yml`), then `W3`, then stop and report. Outside `W0`–`W3`, what remains for
-the §26.3 gate still needs people, not code: another person reproducing the sample, and a
-fabricator reviewing the package. The ADR-019 questions are answered (slice 6).
+Complete the second half of `W2` (pin `.github/workflows/ci.yml` to a published `astral-sh/setup-uv`
+release tag after upstream tag validation, keeping macOS recipe commands intact) and `W3` (align
+`docs/operations/p0-03-shop-review.md` and the local `out/shop-review` bundle with the verified
+package counts), then run fresh-clone candidate verification, stop, and report. Outside `W0`–`W3`,
+what remains for the §26.3 gate still needs people, not code: another person reproducing the
+sample, and a fabricator reviewing the package. The ADR-019 questions are answered (slice 6).
 
 ## Phase 1 gate (§26.3 exit criteria)
 
@@ -49,6 +49,7 @@ fabricator reviewing the package. The ADR-019 questions are answered (slice 6).
 | 6. ADR-019 decisions applied | `depth` is the overall footprint of the static carcass (default 629, floor and sides `depth - ply`); rails and stud doublers confirmed as mechanism parts; `SPEC.md` §4.6 and §29.5 corrected | Source arithmetic checked first: 650 = back 18 + floor 611 + gap 3 + apron 18, and BUILD.md puts the fixed front at y = 629. New pytest pins the decomposition and that a 19 mm measurement takes depth from the floor (610), not the footprint. `just test` passes; the cut list is unchanged at the default; the earlier local `out/reference-desk` project refused to build with `CATALOG_HASH_MISMATCH` and was rebuilt with `just build-reference` | Any physical check of the 629 mm footprint against the founder's room |
 | 5. Quickstart and gate (P1-11) | README setup and quickstart, `just build-reference`, `just verify-artifacts` | `git clone` of this branch into a fresh directory, then the README verbatim: `just setup` from the lockfiles, the six quickstart commands, `just build-reference`, `just verify-artifacts`, and `just test` all pass. That run caught Biome scanning the quickstart's output, now fixed | A second person; a second machine; a cold install (the pnpm store and uv cache were already warm) |
 | 7. Windows local execution repairs (W0–W1) | Native Windows `just` PowerShell recipes alongside unchanged Unix recipes, default `win32` `.venv\Scripts\python.exe` resolution in `LocalCadCompiler` and e2e suites (preserving `MYCUTS_PYTHON`), `fileURLToPath` contract output path, explicit UTF-8 reads/writes in Python tests, and LF `.gitattributes` rule preserving byte-exact reference inputs | Baseline failures measured first at `d75cb89` with cold isolated pnpm store (145 pkgs) and uv wheel cache (72 pkgs). Verified on Windows 11 x64 (`Node 24.14.1`, `pnpm 10.33.1`, `uv 0.13.7`, `Python 3.12.16`, `just 1.59.0`): `just setup`, `tsc`, `generate-contracts --check`, `ruff`, `mypy`, 36 fast Vitest tests, 26 pytest tests under default Windows `cp1252`, all 6 CLI + stdio MCP e2e tests without `MYCUTS_PYTHON`, CLI + MCP + Python re-open in a spaced NTFS path, `just build-reference`, `just verify-artifacts`, and `just licenses` | Re-running this candidate on macOS arm64; Linux; fresh candidate `git clone` LF verification (scheduled after `W3` commit); cold uv CPython 3.12 interpreter download (interpreter was warm); physical or shop review |
+| 8. Python artifact verifier exit status (W2a) | `python -m fabrication verify --package <dir>` returns exit status `1` whenever any geometry round-trip or table-reconciliation check fails (`ok: false`), matching the TypeScript verifier's nonzero failure contract | Reproduced baseline `ok: false` with exit `0` on readable copied packages (modified `bom.csv` and swapped DXFs); verified valid (`0`, `ok: true`) and semantically invalid (`1`, `ok: false`) packages in fresh subprocesses via `test_verify_cli_exits_nonzero_when_readable_package_has_semantic_mismatch`, `cli.e2e.test.ts`, and `just verify-artifacts` | Shop review of DXF/STEP conventions |
 
 A slice is listed here only when it satisfies all six conditions in `SPEC.md` §29.3. Record the
 verification that was actually run, not the one that was intended.

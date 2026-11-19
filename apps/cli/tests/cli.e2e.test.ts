@@ -101,6 +101,21 @@ describe("CLI workflow", () => {
     const tampered = run("verify", join(work, "package"));
     expect(tampered.code).toBe(1);
     expect(tampered.stderr).toContain("ARTIFACT_INTEGRITY");
+
+    const pyTampered = spawnSync(
+      python,
+      ["-m", "fabrication", "verify", "--package", join(work, "package")],
+      {
+        encoding: "utf8",
+        cwd: engineDir,
+      },
+    );
+    expect(pyTampered.status, pyTampered.stderr).toBe(1);
+    const pyTamperedBody = JSON.parse(pyTampered.stdout);
+    expect(pyTamperedBody.ok).toBe(false);
+    expect(
+      pyTamperedBody.checks.find((c: any) => c.checkId === "export.dxf-roundtrip").status,
+    ).toBe("fail");
   });
 
   it("changes geometry, quantities, and assembly data consistently when a dimension changes", () => {

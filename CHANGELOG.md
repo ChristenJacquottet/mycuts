@@ -12,6 +12,9 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
 
 ### Fixed
 
+- `python -m fabrication verify` now exits `1` (instead of `0`) when a readable exported package
+  fails any round-trip or table-reconciliation check (`ok: false`), so `just verify-artifacts` and
+  scripted callers detect semantic mismatches.
 - Local Windows execution no longer requires `sh` or `MYCUTS_PYTHON`: `LocalCadCompiler` defaults
   to `.venv\Scripts\python.exe` on `win32` when `MYCUTS_PYTHON` is unset, `justfile` adds Windows
   PowerShell recipes alongside the unchanged Unix recipes, `scripts/generate-contracts.ts`

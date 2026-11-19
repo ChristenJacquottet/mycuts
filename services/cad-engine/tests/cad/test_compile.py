@@ -2,6 +2,7 @@
 
 import csv
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -144,3 +145,36 @@ def test_same_inputs_reproduce_equivalent_outputs_in_separate_processes(
     assert hashes[0] == hashes[1]
     for dxf in sorted((tmp_path / "a" / "parts").glob("*.dxf")):
         assert dxf_signature(dxf) == dxf_signature(tmp_path / "b" / "parts" / dxf.name)
+
+
+def test_verify_cli_exits_nonzero_when_readable_package_has_semantic_mismatch(
+    spec: dict, tmp_path: Path
+) -> None:
+    pkg = tmp_path / "valid"
+    _compile(spec, pkg)
+
+    valid = subprocess.run(
+        [sys.executable, "-m", "fabrication", "verify", "--package", str(pkg)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert valid.returncode == 0, valid.stderr
+    assert json.loads(valid.stdout)["ok"] is True
+
+    swapped = tmp_path / "swapped"
+    shutil.copytree(pkg, swapped)
+    shutil.copyfile(pkg / "parts" / "side.dxf", swapped / "parts" / "back.dxf")
+
+    invalid = subprocess.run(
+        [sys.executable, "-m", "fabrication", "verify", "--package", str(swapped)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert invalid.returncode == 1, invalid.stdout + invalid.stderr
+    payload = json.loads(invalid.stdout)
+    assert payload["ok"] is False
+    checks = {c["checkId"]: c for c in payload["checks"]}
+    assert checks["export.dxf-roundtrip"]["status"] == "fail"
+    assert "back" in checks["export.dxf-roundtrip"]["affectedIds"]

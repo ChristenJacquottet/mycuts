@@ -16,6 +16,7 @@ from typing import Any
 
 from fabrication.protocol.request import RequestRejected
 
+EXIT_INVALID_PACKAGE = 1
 EXIT_REJECTED = 2
 EXIT_FAILED = 3
 
@@ -57,13 +58,15 @@ def main(argv: list[str] | None = None) -> int:
                 (args.package / "resolved-design.json").read_text(encoding="utf-8")
             )
             checks = verify_package(args.package, resolved)
+            ok = all(c["status"] == "pass" for c in checks)
             _emit(
                 {
-                    "ok": all(c["status"] == "pass" for c in checks),
+                    "ok": ok,
                     "checks": checks,
                     "diagnostics": [],
                 }
             )
+            return 0 if ok else EXIT_INVALID_PACKAGE
         return 0
     except RequestRejected as rejected:
         _emit({"ok": False, "diagnostics": [d.as_dict() for d in rejected.diagnostics]})
