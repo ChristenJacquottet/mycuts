@@ -10,8 +10,31 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
 
 ## [Unreleased]
 
+### Added
+
+- `mycuts mcp-config <dir> [--client json|claude|codex] [--name <name>]` generates platform-resolved
+  stdio MCP configuration with absolute Node 24, entrypoint, and project paths (escaping Windows
+  backslashes and spaces, forwarding `MYCUTS_PYTHON` / `MYCUTS_CAD_ENGINE` when set), ready to pipe
+  into `claude mcp add-json`, write into Codex `config.toml`, or use in `mcpServers` JSON configs.
+- Read-only `verify_manufacturing_package` MCP tool (strictly scoped to subdirectories inside the
+  project root) so coding agents can independently verify exported packages and detect tampering.
+
+### Changed
+
+- `mycuts verify <package-dir>` now runs independent Python STEP/DXF/GLB and BOM/hardware/assembly
+  round-trip checks by default in addition to TypeScript manifest SHA-256, schema, and provenance
+  verification (pass `--hashes-only` to skip Python round-trips), and prints `orderable: no`,
+  missing required documents, and the manifest status statement clearly.
+- Updated `README.md` with tested Windows/POSIX registration flows for Claude Code (including
+  isolated `CLAUDE_CONFIG_DIR` temp-config verification), Codex CLI (`CODEX_HOME`), and generic
+  `mcpServers` JSON clients, plus first-use notes on `out/` project paths, `get_template_schema`
+  defaults, PowerShell 5.1 stderr progress lines, and what `verify` proves vs physical qualification.
+
 ### Fixed
 
+- `apps/mcp/src/main.ts` now handles `-h`/`--help` and invalid flags with clean usage output
+  instead of an unhandled `parseArgs` error, and `verifyPackageDir` reports missing or malformed
+  `manifest.json`/`provenance.json` as structured `ARTIFACT_INTEGRITY` errors.
 - Aligned the prepared `docs/operations/p0-03-shop-review.md` brief with the actual 19-file
   reference package: four unique 18 mm sheet-part definitions (five plywood pieces) plus one
   solid-wood cleat, and two default 60 mm through holes in the rear ledge.

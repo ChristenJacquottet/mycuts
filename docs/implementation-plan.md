@@ -16,17 +16,26 @@ only the council-approved independent Phase 1 slices `W0` (native Windows baseli
 (deterministic Windows local repairs), `W2` (Python `fabrication verify` nonzero exit on readable
 semantic mismatch and `.github/workflows/ci.yml` `setup-uv` tag repair), and `W3` (aligning the
 prepared private `docs/operations/p0-03-shop-review.md` brief and local bundle with the actual
-rebuilt package). `P0-04` and all other candidate follow-on, hosted, outreach, publishing, push,
-merge, physical, or commercial work require a fresh explicit go-ahead.
+rebuilt package).
+
+**Follow-on local slice authorization (2026-11-19):** Bounded local Phase 1 work on a separate
+Windows x64 worktree (`ChristenJacquottet/windows-mcp-first-use`, starting from `d9b455b`) to close
+the first-use MCP registration and verified-output gap identified by the 2026-11-19 Sonnet 5.5
+trial (`~/orca/first-use/mycuts-sonnet-20261119/FIRST-USE.md`), exercise registration in actual
+supported agent clients using isolated temporary configs, run local CLI/MCP verification and
+corruption checks, and record local receipts and a dated visual journal entry without GitHub
+Actions, spending, outreach, publishing, or deployment. `P0-04` and all other candidate follow-on,
+hosted, outreach, publishing, push, merge, physical, or commercial work continue to require a fresh
+explicit go-ahead.
 
 ## Next step
 
-The one-session 2026-11-18 local slices `W0`–`W3` are complete. The run stops here and reports,
-per `SPEC.md` §29.1; Phase 3 is not started, and `P0-04` and any other candidate follow-on remain
-held for a fresh explicit go-ahead. What remains for the §26.3 gate needs people, not code:
-another person reproducing the sample, and a fabricator reviewing the package (sending
-`out/shop-review` requires founder authorization per §29.1). The ADR-019 questions are answered
-(slice 6).
+Slice 11 (first-use MCP registration and unified package verification) is complete on Windows 11
+x64. The run stops here and reports, per `SPEC.md` §29.1; Phase 3 is not started, and `P0-04` and
+any other candidate follow-on remain held for a fresh explicit go-ahead. What remains for the
+§26.3 gate needs people, not code: another person reproducing the sample, and a fabricator
+reviewing the package (sending `out/shop-review` requires founder authorization per §29.1). The
+ADR-019 questions are answered (slice 6).
 
 ## Phase 1 gate (§26.3 exit criteria)
 
@@ -52,6 +61,7 @@ another person reproducing the sample, and a fabricator reviewing the package (s
 | 8. Python artifact verifier exit status (W2a) | `python -m fabrication verify --package <dir>` returns exit status `1` whenever any geometry round-trip or table-reconciliation check fails (`ok: false`), matching the TypeScript verifier's nonzero failure contract | Reproduced baseline `ok: false` with exit `0` on readable copied packages (modified `bom.csv` and swapped DXFs); verified valid (`0`, `ok: true`) and semantically invalid (`1`, `ok: false`) packages in fresh subprocesses via `test_verify_cli_exits_nonzero_when_readable_package_has_semantic_mismatch`, `cli.e2e.test.ts`, and `just verify-artifacts` | Shop review of DXF/STEP conventions |
 | 9. CI workflow `setup-uv` action pin (W2b) | `.github/workflows/ci.yml` pins `astral-sh/setup-uv@v10.3.3` (`68559e99cc807c1eb7e9238fd43a15bba460eec2`) in place of nonexistent bare `v10`, keeping all macOS recipe commands (`just setup`, `just test`, `just build-reference`, `just verify-artifacts`, `just licenses`) unchanged | Read-only `git ls-remote` confirmed bare `v10` is absent upstream while `v10.3.3`, `actions/checkout@v7`, `pnpm/action-setup@v6`, `actions/setup-node@v7`, `extractions/setup-just@v4`, `uv` `0.7.8`, and `just` `1.46.0` all resolve | Hosted GitHub Actions macOS execution (Actions credits exhausted; no push authorized) |
 | 10. Shop review brief alignment and Windows setup docs (W3) | `docs/operations/p0-03-shop-review.md` matches the rebuilt 19-file reference package (four unique 18 mm sheet-part definitions / five plywood pieces, one solid-wood cleat, four DXFs, five STEPs, `design-spec.json`, and two 60 mm rear-ledge through holes); `README.md` records the tested Windows 11 x64 setup alongside macOS arm64; `just shop-bundle` builds the local bundle in `out/shop-review` | Rebuilt `out/shop-review` locally via `just shop-bundle`, verified all 19 files in `out/shop-review/manufacturing-package` with both TS (`mycuts verify`) and Python (`fabrication verify`) verifiers, and confirmed `REVIEW-REQUEST.md` matches `docs/operations/p0-03-shop-review.md` byte-for-byte | Sending the bundle to a shop (requires founder authorization per §29.1); shop review responses |
+| 11. First-use MCP registration and unified package verification | `mycuts mcp-config <dir> [--client json\|claude\|codex] [--name <name>]` emits platform-resolved stdio configs (escaping Windows spaces/backslashes and forwarding `MYCUTS_PYTHON` / `MYCUTS_CAD_ENGINE`); `apps/mcp/src/main.ts` handles `--help` cleanly; `LocalCadCompiler.verify`, `verifyPackageDir`, `mycuts verify`, and a new read-only `verify_manufacturing_package` MCP tool run manifest/schema/provenance checks plus independent Python STEP/DXF/GLB/BOM/hardware/assembly round-trips by default (`--hashes-only` optional on CLI) while printing `orderable: no`, missing documents, and `statusStatement`; `README.md` documents tested Claude Code, Codex CLI, and JSON registration and first-use caveats | Exercised verbatim on Windows 11 x64 (`Node 24.14.1`, `Python 3.12.16`): Claude Code `2.1.328` with isolated `CLAUDE_CONFIG_DIR` (`claude mcp add-json` + `claude mcp get mycuts` -> `✔ Connected` on spaced path), Codex CLI `0.170.0` with isolated `CODEX_HOME` (`codex mcp get mycuts --json`), official MCP SDK client launched from emitted `mcp-config` JSON across all 14 tools, fresh-process CLI/Python cross-checks (`buildKey` `249e9858…` matched CLI parity), 3 corruption checks (raw DXF tamper, re-hashed DXF tamper bypassing `--hashes-only` but caught by default CLI and MCP verify, and qualification-gate tamper), plus `just check`, `just test`, `just build-reference`, `just verify-artifacts`, and `just licenses`. Receipts in `~/orca/first-use/mycuts-mcp-registration-20261119/` | Interactive paid LLM turn through Claude Code/Codex (no API spend authorized); macOS arm64 and Linux re-execution; independent human README reproduction; shop review or physical qualification |
 
 A slice is listed here only when it satisfies all six conditions in `SPEC.md` §29.3. Record the
 verification that was actually run, not the one that was intended.
@@ -59,7 +69,7 @@ verification that was actually run, not the one that was intended.
 ## Working, substituted, assumed
 
 **Working** (implemented and verified per §29.3): slices 1–6 through the CLI and the MCP server
-on macOS arm64 (`d75cb892962990476d861a2177bdfcb271ca8e49` baseline), and slice 7 (`W1`) locally
+on macOS arm64 (`d75cb892962990476d861a2177bdfcb271ca8e49` baseline), and slices 7–11 locally
 on Windows x64 (`Node 24.14.1`, `Python 3.12.16`). Keep the two platform records distinct: macOS
 candidate re-execution has not been run on this Windows host.
 
