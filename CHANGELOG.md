@@ -12,6 +12,9 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
 
 ### Fixed
 
+- Aligned the prepared `docs/operations/p0-03-shop-review.md` brief with the actual 19-file
+  reference package: four unique 18 mm sheet-part definitions (five plywood pieces) plus one
+  solid-wood cleat, and two default 60 mm through holes in the rear ledge.
 - `python -m fabrication verify` now exits `1` (instead of `0`) when a readable exported package
   fails any round-trip or table-reconciliation check (`ok: false`), so `just verify-artifacts` and
   scripted callers detect semantic mismatches.
@@ -69,9 +72,8 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
 ### Known limitations
 
 - Local software runs have been verified on macOS Apple silicon (earlier `d75cb89` baseline) and
-  on one Windows x64 host (`Node 24.14.1`, `Python 3.12.16`); macOS remains the declared README
-  and CI target, Linux is untested, and the Windows-repaired candidate has not been re-run on
-  macOS.
+  on Windows 11 x64 (`Node 24.14.1`, `Python 3.12.16`); GitHub Actions CI targets `macos-14`,
+  Linux is untested, and the Windows-repaired candidate has not been re-run on macOS.
 - DXF files are semantically, not byte-for-byte, reproducible between runs.
 - The static carcass has no monitor support. The source's load-spreading rails and stud doublers
   belong to the mechanism variant (ADR-019); how a static desk carries a clamp-mounted monitor

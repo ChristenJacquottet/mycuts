@@ -15,7 +15,8 @@ or API key.
 
 ## Setup
 
-Tested on macOS (Apple silicon) only. You need [Node.js 24](https://nodejs.org) (see
+Tested on macOS (Apple silicon) and Windows 11 x64 (PowerShell); Linux is not yet tested, and CI
+targets macOS arm64. You need [Node.js 24](https://nodejs.org) (`>=24.11 <25`; see
 `.node-version`), [pnpm 10](https://pnpm.io), [uv](https://docs.astral.sh/uv/), and
 [just](https://just.systems). uv fetches Python 3.12 if you do not have it.
 
@@ -24,7 +25,10 @@ just setup
 ```
 
 That installs the pinned JavaScript dependencies and the CAD engine's Python environment
-(build123d on OpenCascade) from the lockfiles.
+(build123d on OpenCascade) from the lockfiles. On Windows, `just` runs recipes in
+`powershell.exe` and the CAD runner uses `services/cad-engine/.venv/Scripts/python.exe`
+automatically (set `MYCUTS_PYTHON` to override the interpreter on any platform); `.gitattributes`
+keeps repository text checkouts on LF even when `core.autocrlf=true`.
 
 ## Quickstart
 

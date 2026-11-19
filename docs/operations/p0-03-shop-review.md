@@ -27,23 +27,25 @@ to know which part of it is the problem.
 
 ### What the design is
 
-A fixed plywood desk carcass: five unique parts in 18 mm sheet plus one solid-wood cleat. No
-moving parts, no mechanism. It is derived from a working design that has been modelled and
-geometry-checked, but it has **not** been built, load-tested, or reviewed by an engineer, and we
-are not representing it as a finished product. Nothing here is being offered for sale.
+A fixed plywood desk carcass: four unique part definitions in 18 mm sheet (five plywood pieces:
+back, floor, rear ledge, and two identical sides) plus one solid-wood cleat (five part
+definitions, six pieces in total). No moving parts, no mechanism. It is derived from a working
+design that has been modelled and geometry-checked, but it has **not** been built, load-tested,
+or reviewed by an engineer, and we are not representing it as a finished product. Nothing here is
+being offered for sale.
 
 ### What is in the package
 
 | Path | What it is |
 | --- | --- |
 | `README.md` | Units, conventions, and every open item, stated plainly |
-| `parts/*.dxf` | Production geometry, one file per unique part, finished size |
-| `parts/*.step` | The same parts as exact solids, including the solid-wood cleat |
-| `bom.csv`, `hardware.csv` | Parts with quantities and dimensions; hardware with counts |
-| `resolved-design.json` | The authoritative operation list: face, depth, diameter, through or blind |
+| `parts/*.dxf` | Production geometry for the four unique 18 mm sheet parts, finished size |
+| `parts/*.step` | Exact solids for all five part definitions (the four sheet parts plus `ledge-cleat.step`) |
+| `bom.csv`, `hardware.csv` | Parts with quantities (five plywood pieces plus one cleat) and dimensions; hardware with counts |
+| `design-spec.json`, `resolved-design.json` | The input specification and the authoritative resolved parts and operations (face, depth, diameter, through or blind) |
 | `checks.json` | What we checked, what we could not, and what is unresolved |
 | `assembly/assembly-plan.json` | Assembly order and which hardware goes where |
-| `manifest.json`, `provenance.json` | File hashes and the exact versions that produced them |
+| `manifest.json`, `provenance.json` | Hashes of the 18 package artifacts (19 files including `manifest.json`) and the exact versions that produced them |
 | `preview/assembly.glb` | A 3D preview. **Not** a manufacturing file |
 
 Deliberately absent, and listed as such in the package: dimensioned shop drawings, a rendered
@@ -56,7 +58,8 @@ These are ours, chosen from what the file format can actually carry. We would ra
 conventions than have you work around ours.
 
 - **Millimetres.** DXF sets `$INSUNITS = 4`; STEP declares millimetres.
-- **One DXF per unique part**, drawn as seen from face A, at **finished size**.
+- **One DXF per unique sheet part** (four DXF files; `bom.csv` gives quantities, and the
+  solid-wood cleat has STEP only), drawn as seen from face A, at **finished size**.
 - **No cutter compensation is applied.** We expect you to apply tool compensation, so it is
   never applied twice. Please confirm this is the right way round for you.
 - **Layers carry the operation:** `CUT-PROFILE-OUTSIDE` for the outline, `DRILL-THROUGH-D<d>`
@@ -69,9 +72,10 @@ conventions than have you work around ours.
 - **You own nesting, CAM, workholding, and toolpath strategy.** We do not send nested sheets or
   machine code. Any material figure we show is an estimate, not a layout.
 
-Note that this particular package only exercises an outline and one 60 mm through hole. The
-blind-hole layer form above is specified but unused here, and pockets and corner relief are not
-defined at all yet. Questions 9 and 10 matter more than the rest for that reason.
+Note that this particular package only exercises rectangular outlines and two 60 mm through holes
+in the rear ledge. The blind-hole layer form above is specified but unused here, and pockets and
+corner relief are not defined at all yet. Questions 9 and 10 matter more than the rest for that
+reason.
 
 ### Questions
 
