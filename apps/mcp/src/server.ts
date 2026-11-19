@@ -130,7 +130,7 @@ export function createServer(projectDir: string, options: LocalOptions = {}) {
     "create_design",
     {
       title: "Create design",
-      description: `Create the design project in ${dir} from a template's defaults plus explicit changes. Fails if the directory already holds a project. Pass operationId to make retries safe.`,
+      description: `Create the design project in ${dir} (created automatically if absent) from a template's defaults plus explicit changes. Call get_template_schema first for parameter names and defaults (for example, width and cableOpenings, which defaults to pair-60). Fails if the directory already holds a project. Pass operationId to make retries safe.`,
       inputSchema: {
         templateId: z.string(),
         templateVersion: z.string().optional(),

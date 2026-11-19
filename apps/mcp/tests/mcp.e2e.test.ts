@@ -15,8 +15,8 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
-const work = mkdtempSync(join(tmpdir(), "mycuts-mcp-"));
-const dir = join(work, "desk");
+const work = mkdtempSync(join(tmpdir(), "mycuts mcp "));
+const dir = join(work, "desk project");
 let client: Client;
 
 async function call(name: string, args: Record<string, unknown> = {}) {
@@ -39,16 +39,27 @@ function cliJson(...args: string[]) {
 }
 
 beforeAll(async () => {
+  const generated = spawnSync(
+    process.execPath,
+    [join(repo, "apps/cli/src/main.ts"), "mcp-config", dir],
+    { encoding: "utf8", cwd: work },
+  );
+  expect(generated.status, generated.stderr).toBe(0);
+  const entry = JSON.parse(generated.stdout).mcpServers.mycuts as {
+    command: string;
+    args: string[];
+    env?: Record<string, string>;
+  };
+
   client = new Client({ name: "mycuts-e2e", version: "0.0.0" });
   const env = {
     ...getDefaultEnvironment(),
-    ...(process.env.MYCUTS_PYTHON ? { MYCUTS_PYTHON: process.env.MYCUTS_PYTHON } : {}),
-    ...(process.env.MYCUTS_CAD_ENGINE ? { MYCUTS_CAD_ENGINE: process.env.MYCUTS_CAD_ENGINE } : {}),
+    ...(entry.env ?? {}),
   };
   await client.connect(
     new StdioClientTransport({
-      command: process.execPath,
-      args: [join(repo, "apps/mcp/src/main.ts"), "--project", dir],
+      command: entry.command,
+      args: entry.args,
       env,
       stderr: "pipe",
     }),

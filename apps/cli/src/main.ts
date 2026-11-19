@@ -12,6 +12,13 @@ import {
   formatVerify,
   type Printer,
 } from "./format.ts";
+import {
+  buildMcpConfig,
+  DEFAULT_MCP_SERVER_NAME,
+  formatMcpConfig,
+  MCP_SERVER_NAME_RE,
+  type McpClientFormat,
+} from "./mcp-config.ts";
 
 const USAGE = `mycuts — configure, build, inspect, and export desk designs locally.
 
@@ -29,6 +36,8 @@ Usage:
   mycuts job <dir> <build-id>                      Show one build record
   mycuts export <dir> --output <dir>               Write the manufacturing package
   mycuts verify <package-dir> [--hashes-only]      Re-check hashes, schemas, and geometry/tables
+  mycuts mcp-config <dir> [--client json|claude|codex] [--name <name>]
+                                                   Emit stdio MCP config with resolved paths
 
 Edits:
   --width-mm <n>  --depth-mm <n>  --well-height-mm <n>  --running-gap-mm <n>
@@ -59,6 +68,8 @@ const options = {
   "frame-top-mm": { type: "string" },
   "measured-thickness-mm": { type: "string" },
   set: { type: "string", multiple: true },
+  client: { type: "string" },
+  name: { type: "string" },
   "hashes-only": { type: "boolean", default: false },
   json: { type: "boolean", default: false },
   help: { type: "boolean", short: "h", default: false },
@@ -250,6 +261,24 @@ async function run(argv: string[], print: Printer): Promise<number> {
         geometry: !values["hashes-only"],
       });
       print.result(result, () => formatVerify(result));
+      return 0;
+    }
+    case "mcp-config": {
+      const rawClient = values.client ?? "json";
+      if (rawClient !== "json" && rawClient !== "claude" && rawClient !== "codex") {
+        throw new UsageError(`--client must be json, claude, or codex, got "${rawClient}"`);
+      }
+      const serverName = values.name ?? DEFAULT_MCP_SERVER_NAME;
+      if (!MCP_SERVER_NAME_RE.test(serverName)) {
+        throw new UsageError(
+          `--name must use only ASCII letters, digits, hyphens, and underscores, got "${serverName}"`,
+        );
+      }
+      const config = buildMcpConfig(positional(positionals, 1, "dir"), {
+        client: rawClient as McpClientFormat,
+        serverName,
+      });
+      print.result(config, () => formatMcpConfig(config));
       return 0;
     }
     default:
