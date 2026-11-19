@@ -1,5 +1,5 @@
 // Human-readable output. Every view repeats the qualification status rather than implying it.
-import type { LocalProject } from "@mycuts/fabrication-sdk";
+import type { LocalProject, PackageVerification } from "@mycuts/fabrication-sdk";
 
 export interface Printer {
   text(s: string): void;
@@ -125,5 +125,21 @@ export function formatExport(e: Exported): string {
     `  ${e.completeness}; still required:`,
     ...e.requiredNotPresent.map((r) => `    ${r.path}`),
     `  ${e.statusStatement}`,
+  ].join("\n");
+}
+
+export function formatVerify(v: PackageVerification): string {
+  const passed = v.checks.filter((c) => c.status === "pass").length;
+  return [
+    `Verified ${v.files} files in ${v.directory}`,
+    `  build ${v.identity.buildId}, manifest ${v.manifestSha256}`,
+    `  manifest hashes, canonical schemas, and provenance matched`,
+    v.geometryVerified
+      ? `  geometry and tables re-opened: ${passed}/${v.checks.length} pass (${v.checks.map((c) => c.checkId).join(", ")})`
+      : `  geometry and table round-trips skipped (--hashes-only)`,
+    `  qualification: ${v.qualification} (orderable: ${v.orderable ? "yes" : "no"}); ${v.completeness}`,
+    `  still required (not present):`,
+    ...v.requiredNotPresent.map((r) => `    ${r.path}`),
+    `  ${v.statusStatement}`,
   ].join("\n");
 }

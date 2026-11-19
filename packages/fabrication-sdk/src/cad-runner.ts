@@ -6,7 +6,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { CompileRequest } from "@mycuts/design-schema/types";
+import type { CheckResult, CompileRequest } from "@mycuts/design-schema/types";
 import {
   type CadCompiler,
   type CompileResult,
@@ -15,6 +15,12 @@ import {
   DomainError,
   type ResolveResult,
 } from "@mycuts/domain";
+
+export interface PackageGeometryVerification {
+  ok: boolean;
+  checks: CheckResult[];
+  diagnostics: CompilerDiagnostic[];
+}
 
 export interface LocalCadOptions {
   /** services/cad-engine; defaults to the copy in this repository. */
@@ -149,5 +155,14 @@ export class LocalCadCompiler implements CadCompiler {
         ? { ok: true, summary: result.summary as Extract<CompileResult, { ok: true }>["summary"] }
         : { ok: false, diagnostics: result.diagnostics };
     });
+  }
+
+  async verify(packageDir: string): Promise<PackageGeometryVerification> {
+    const { result } = await this.run(["verify", "--package", resolve(packageDir)]);
+    return {
+      ok: result.ok === true,
+      checks: Array.isArray(result.checks) ? (result.checks as CheckResult[]) : [],
+      diagnostics: Array.isArray(result.diagnostics) ? result.diagnostics : [],
+    };
   }
 }

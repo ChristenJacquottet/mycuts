@@ -2,7 +2,8 @@
 // agent would. The same project is then read by the CLI in a separate process: both interfaces
 // see one design, because both call the same domain commands (ADR-001).
 import { spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,8 +76,12 @@ describe("stdio MCP workflow", () => {
       "modify_design",
       "render_design",
       "validate_design",
+      "verify_manufacturing_package",
     ]);
     expect(tools.find((t) => t.name === "inspect_part")?.annotations?.readOnlyHint).toBe(true);
+    expect(
+      tools.find((t) => t.name === "verify_manufacturing_package")?.annotations?.readOnlyHint,
+    ).toBe(true);
   });
 
   it("creates, edits, builds, inspects, and exports the same project the CLI reads", async () => {
@@ -152,5 +157,53 @@ describe("stdio MCP workflow", () => {
     expect(cliJson("verify", join(dir, "export")).manifestSha256).toBe(
       exported.body.manifestSha256,
     );
+
+    const verifyOutside = await call("verify_manufacturing_package", {
+      destination: join(work, "elsewhere"),
+    });
+    expect(verifyOutside.isError).toBe(true);
+    expect(verifyOutside.body.error.code).toBe("EXPORT_DESTINATION_INVALID");
+
+    const verifySelf = await call("verify_manufacturing_package", { destination: "." });
+    expect(verifySelf.isError).toBe(true);
+    expect(verifySelf.body.error.code).toBe("EXPORT_DESTINATION_INVALID");
+
+    const verified = await call("verify_manufacturing_package", { destination: "export" });
+    expect(verified.isError).toBe(false);
+    expect(verified.body).toMatchObject({
+      manifestSha256: exported.body.manifestSha256,
+      qualification: "unqualified",
+      orderable: false,
+      completeness: "incomplete-development-package",
+      geometryVerified: true,
+    });
+    expect(verified.body.checks.map((c: any) => c.status)).toEqual([
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+    ]);
+
+    // Corruption check via MCP: byte tamper caught by manifest hash, and re-hashed semantic
+    // tamper still caught by independent CAD round-trip verification.
+    const exportedDxf = join(dir, "export", "parts", "floor.dxf");
+    writeFileSync(exportedDxf, readFileSync(exportedDxf, "utf8").replace("1614", "1615"));
+    const hashTampered = await call("verify_manufacturing_package", { destination: "export" });
+    expect(hashTampered.isError).toBe(true);
+    expect(hashTampered.body.error.code).toBe("ARTIFACT_INTEGRITY");
+
+    const manifestPath = join(dir, "export", "manifest.json");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    const floorEntry = manifest.artifacts.find((a: any) => a.path === "parts/floor.dxf");
+    const tamperedBytes = readFileSync(exportedDxf);
+    floorEntry.bytes = tamperedBytes.byteLength;
+    floorEntry.sha256 = createHash("sha256").update(tamperedBytes).digest("hex");
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+    const semanticTampered = await call("verify_manufacturing_package", { destination: "export" });
+    expect(semanticTampered.isError).toBe(true);
+    expect(semanticTampered.body.error.code).toBe("ARTIFACT_INTEGRITY");
+    expect(
+      semanticTampered.body.error.issues.some((i: any) => i.field === "export.dxf-roundtrip"),
+    ).toBe(true);
   });
 });

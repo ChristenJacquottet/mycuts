@@ -1,10 +1,15 @@
 // stdio MCP server over one local project directory (SPEC §15.1-15.3). Tool handlers adapt
 // arguments to the local SDK and return structured results; the domain does all the work.
 // Diagnostics go to stderr so stdout stays protocol-clean.
-import { resolve } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { DomainError, type SpecChanges } from "@mycuts/domain";
-import { type LocalOptions, LocalProject, templates } from "@mycuts/fabrication-sdk";
+import {
+  type LocalOptions,
+  LocalProject,
+  templates,
+  verifyPackageDir,
+} from "@mycuts/fabrication-sdk";
 import { z } from "zod";
 
 const changesSchema = z
@@ -73,6 +78,22 @@ async function guard(fn: () => Promise<unknown> | unknown) {
   } catch (error) {
     return failure(error);
   }
+}
+
+function projectSubdir(root: string, destination: string): string {
+  if (!destination || typeof destination !== "string") {
+    throw new DomainError("INVALID_INPUT", "destination is required", [
+      { field: "destination", message: "is required" },
+    ]);
+  }
+  const full = resolve(root, destination);
+  const rel = relative(root, full);
+  if (!rel || rel === "." || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    throw new DomainError("EXPORT_DESTINATION_INVALID", `Destinations must be inside ${root}`, [
+      { field: "destination", message: "is outside the allowed root" },
+    ]);
+  }
+  return full;
 }
 
 export function createServer(projectDir: string, options: LocalOptions = {}) {
@@ -271,6 +292,24 @@ export function createServer(projectDir: string, options: LocalOptions = {}) {
       annotations: { ...LOCAL_WRITE, idempotentHint: false },
     },
     ({ destination }) => guard(async () => (await project()).export(destination)),
+  );
+
+  server.registerTool(
+    "verify_manufacturing_package",
+    {
+      title: "Verify manufacturing package",
+      description: `Re-read an exported package directory inside ${dir}: checks every file against manifest.json, validates canonical schemas and provenance, and re-opens STEP, DXF, GLB, BOM, hardware, and assembly files independently. Reports unqualified status and missing required documents; never certifies physical fitness.`,
+      inputSchema: {
+        destination: z.string().describe("Exported package directory relative to the project root"),
+      },
+      annotations: READ_ONLY,
+    },
+    ({ destination }) =>
+      guard(() =>
+        verifyPackageDir(projectSubdir(dir, destination), {
+          ...(local.cad ? { cad: local.cad } : {}),
+        }),
+      ),
   );
 
   return server;

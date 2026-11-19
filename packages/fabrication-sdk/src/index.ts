@@ -1,3 +1,11 @@
-export { LocalCadCompiler, type LocalCadOptions } from "./cad-runner.ts";
+export {
+  LocalCadCompiler,
+  type LocalCadOptions,
+  type PackageGeometryVerification,
+} from "./cad-runner.ts";
 export { type LocalOptions, LocalProject, newOperationId, templates } from "./local-project.ts";
-export { verifyPackageDir } from "./verify.ts";
+export {
+  type PackageVerification,
+  type VerifyPackageOptions,
+  verifyPackageDir,
+} from "./verify.ts";

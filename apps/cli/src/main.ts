@@ -9,6 +9,7 @@ import {
   formatExport,
   formatPart,
   formatValidation,
+  formatVerify,
   type Printer,
 } from "./format.ts";
 
@@ -27,7 +28,7 @@ Usage:
   mycuts history <dir>                             List revisions
   mycuts job <dir> <build-id>                      Show one build record
   mycuts export <dir> --output <dir>               Write the manufacturing package
-  mycuts verify <package-dir>                      Re-check an exported package
+  mycuts verify <package-dir> [--hashes-only]      Re-check hashes, schemas, and geometry/tables
 
 Edits:
   --width-mm <n>  --depth-mm <n>  --well-height-mm <n>  --running-gap-mm <n>
@@ -37,6 +38,7 @@ Edits:
 
 Options:
   --json                 machine-readable output
+  --hashes-only          for verify: check manifest hashes and schemas only (skip geometry round-trips)
   --operation-id <id>    make a create or edit idempotent on retry
 `;
 
@@ -57,6 +59,7 @@ const options = {
   "frame-top-mm": { type: "string" },
   "measured-thickness-mm": { type: "string" },
   set: { type: "string", multiple: true },
+  "hashes-only": { type: "boolean", default: false },
   json: { type: "boolean", default: false },
   help: { type: "boolean", short: "h", default: false },
 } as const;
@@ -243,12 +246,10 @@ async function run(argv: string[], print: Printer): Promise<number> {
       return 0;
     }
     case "verify": {
-      const result = await verifyPackageDir(positional(positionals, 1, "package-dir"));
-      print.result(
-        result,
-        () =>
-          `Verified ${result.files} files in ${result.directory}\n  build ${result.identity.buildId}, manifest ${result.manifestSha256}\n  qualification: ${result.qualification}; ${result.completeness}`,
-      );
+      const result = await verifyPackageDir(positional(positionals, 1, "package-dir"), {
+        geometry: !values["hashes-only"],
+      });
+      print.result(result, () => formatVerify(result));
       return 0;
     }
     default:

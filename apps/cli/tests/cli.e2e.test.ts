@@ -2,6 +2,7 @@
 // back from disk by a different process than wrote it, and exports are re-opened by both the
 // TypeScript verifier and the Python engine (SPEC §29.3).
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -78,7 +79,24 @@ describe("CLI workflow", () => {
     expect(exported.requiredNotPresent.map((r: any) => r.path)).toContain(
       "drawings/shop-drawings.pdf",
     );
-    expect(json("verify", join(work, "package")).manifestSha256).toBe(exported.manifestSha256);
+    const verified = json("verify", join(work, "package"));
+    expect(verified.manifestSha256).toBe(exported.manifestSha256);
+    expect(verified.qualification).toBe("unqualified");
+    expect(verified.orderable).toBe(false);
+    expect(verified.completeness).toBe("incomplete-development-package");
+    expect(verified.geometryVerified).toBe(true);
+    expect(verified.checks.map((c: any) => c.status)).toEqual(["pass", "pass", "pass", "pass"]);
+    expect(verified.requiredNotPresent.map((r: any) => r.path)).toContain(
+      "drawings/shop-drawings.pdf",
+    );
+    expect(verified.statusStatement).toMatch(/unqualified/i);
+
+    const verifiedHuman = run("verify", join(work, "package"));
+    expect(verifiedHuman.code, verifiedHuman.stderr).toBe(0);
+    expect(verifiedHuman.stdout).toContain("geometry and tables re-opened: 4/4 pass");
+    expect(verifiedHuman.stdout).toContain(
+      "qualification: unqualified (orderable: no); incomplete-development-package",
+    );
 
     const reopened = spawnSync(
       python,
@@ -97,7 +115,8 @@ describe("CLI workflow", () => {
     ]);
 
     const dxf = join(work, "package", "parts", "floor.dxf");
-    writeFileSync(dxf, readFileSync(dxf, "utf8").replace("1614", "1615"));
+    const tamperedDxf = readFileSync(dxf, "utf8").replace("1614", "1615");
+    writeFileSync(dxf, tamperedDxf);
     const tampered = run("verify", join(work, "package"));
     expect(tampered.code).toBe(1);
     expect(tampered.stderr).toContain("ARTIFACT_INTEGRITY");
@@ -116,6 +135,21 @@ describe("CLI workflow", () => {
     expect(
       pyTamperedBody.checks.find((c: any) => c.checkId === "export.dxf-roundtrip").status,
     ).toBe("fail");
+
+    // Even if manifest.json is rewritten to match the tampered DXF bytes, default verify still
+    // catches the geometry mismatch via independent CAD re-open (while --hashes-only skips it).
+    const manifestPath = join(work, "package", "manifest.json");
+    const manifest = readJson(manifestPath);
+    const floorEntry = manifest.artifacts.find((a: any) => a.path === "parts/floor.dxf");
+    const tamperedBytes = readFileSync(dxf);
+    floorEntry.bytes = tamperedBytes.byteLength;
+    floorEntry.sha256 = createHash("sha256").update(tamperedBytes).digest("hex");
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+    expect(run("verify", join(work, "package"), "--hashes-only").code).toBe(0);
+    const rehashedTamper = run("verify", join(work, "package"));
+    expect(rehashedTamper.code).toBe(1);
+    expect(rehashedTamper.stderr).toContain("ARTIFACT_INTEGRITY");
+    expect(rehashedTamper.stderr).toContain("export.dxf-roundtrip");
   });
 
   it("changes geometry, quantities, and assembly data consistently when a dimension changes", () => {
