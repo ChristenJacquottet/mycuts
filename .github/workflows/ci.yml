@@ -1,6 +1,5 @@
-# Pull request and main-branch checks (SPEC §21.1). Runs on macOS arm64, the one platform the
-# local workflow has been tested on (ADR-015). No secrets, credentials, or network services are
-# used beyond fetching pinned dependencies.
+# Pull request and main-branch checks (SPEC §21.1). Runs on macOS arm64 (ADR-015). No secrets,
+# credentials, or network services are used beyond fetching pinned dependencies.
 name: ci
 
 on:
@@ -22,7 +21,7 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.3.3
         with:
           version: "0.7.8"
       - uses: extractions/setup-just@v4
