@@ -10,6 +10,14 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
 
 ## [Unreleased]
 
+### Fixed
+
+- Local Windows execution no longer requires `sh` or `MYCUTS_PYTHON`: `LocalCadCompiler` defaults
+  to `.venv\Scripts\python.exe` on `win32` when `MYCUTS_PYTHON` is unset, `justfile` adds Windows
+  PowerShell recipes alongside the unchanged Unix recipes, `scripts/generate-contracts.ts`
+  resolves its output directory with `fileURLToPath`, and `.gitattributes` keeps repository text
+  checkouts on LF while leaving imported reference files byte-exact.
+
 ### Added
 
 - A P0-03 shop review request in `docs/operations/p0-03-shop-review.md`: what the package is,
@@ -57,7 +65,10 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
 
 ### Known limitations
 
-- Only macOS on Apple silicon has been tested.
+- Local software runs have been verified on macOS Apple silicon (earlier `d75cb89` baseline) and
+  on one Windows x64 host (`Node 24.14.1`, `Python 3.12.16`); macOS remains the declared README
+  and CI target, Linux is untested, and the Windows-repaired candidate has not been re-run on
+  macOS.
 - DXF files are semantically, not byte-for-byte, reproducible between runs.
 - The static carcass has no monitor support. The source's load-spreading rails and stud doublers
   belong to the mechanism variant (ADR-019); how a static desk carries a clamp-mounted monitor

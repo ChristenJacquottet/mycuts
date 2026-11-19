@@ -19,18 +19,20 @@ def _cases(kind: str) -> list[Path]:
 @pytest.mark.parametrize("path", _cases("accepted"), ids=lambda p: p.name)
 def test_accepted_fixture_validates(path: Path) -> None:
     schema = path.name.split(".")[0]
-    assert schemas.issues(schema, json.loads(path.read_text())) == []
+    assert schemas.issues(schema, json.loads(path.read_text(encoding="utf-8"))) == []
 
 
 @pytest.mark.parametrize("path", _cases("rejected"), ids=lambda p: p.name)
 def test_rejected_fixture_is_rejected(path: Path) -> None:
     schema = path.name.split(".")[0]
-    assert schemas.issues(schema, json.loads(path.read_text())) != []
+    assert schemas.issues(schema, json.loads(path.read_text(encoding="utf-8"))) != []
 
 
 def test_canonical_serialization_matches_typescript() -> None:
-    values = json.loads((FIXTURES / "canonical" / "values.json").read_text())["values"]
-    expected = json.loads((FIXTURES / "canonical" / "expected.json").read_text())
+    values = json.loads((FIXTURES / "canonical" / "values.json").read_text(encoding="utf-8"))[
+        "values"
+    ]
+    expected = json.loads((FIXTURES / "canonical" / "expected.json").read_text(encoding="utf-8"))
     assert len(values) == len(expected)
     for value, want in zip(values, expected, strict=True):
         assert canonical_json(value) == want["canonical"]

@@ -3,10 +3,13 @@
 //   node scripts/generate-contracts.ts --check  fail if the committed files have drifted
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { compile } from "json-schema-to-typescript";
 import { schemaDir } from "../packages/design-schema/src/index.ts";
 
-const outDir = new URL("../packages/design-schema/generated/typescript/", import.meta.url).pathname;
+const outDir = fileURLToPath(
+  new URL("../packages/design-schema/generated/typescript/", import.meta.url),
+);
 const banner =
   "// Generated from packages/design-schema/schemas by scripts/generate-contracts.ts. Do not edit.";
 
@@ -37,7 +40,7 @@ outputs.set(
 if (process.argv.includes("--check")) {
   const drifted = [...outputs].filter(([f, ts]) => {
     try {
-      return readFileSync(join(outDir, f), "utf8") !== ts;
+      return readFileSync(join(outDir, f), "utf8").replaceAll("\r\n", "\n") !== ts;
     } catch {
       return true;
     }

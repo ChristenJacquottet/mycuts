@@ -10,7 +10,10 @@ import { describe, expect, it } from "vitest";
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 const cli = join(repo, "apps/cli/src/main.ts");
-const python = join(repo, "services/cad-engine/.venv/bin/python");
+const engineDir = process.env.MYCUTS_CAD_ENGINE ?? join(repo, "services/cad-engine");
+const python =
+  process.env.MYCUTS_PYTHON ??
+  join(engineDir, process.platform === "win32" ? ".venv/Scripts/python.exe" : ".venv/bin/python");
 
 function run(...args: string[]) {
   const done = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", cwd: repo });
@@ -82,7 +85,7 @@ describe("CLI workflow", () => {
       ["-m", "fabrication", "verify", "--package", join(work, "package")],
       {
         encoding: "utf8",
-        cwd: join(repo, "services/cad-engine"),
+        cwd: engineDir,
       },
     );
     expect(reopened.status, reopened.stderr).toBe(0);

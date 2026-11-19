@@ -27,6 +27,12 @@ export interface LocalCadOptions {
 
 const defaultEngineDir = fileURLToPath(new URL("../../../services/cad-engine/", import.meta.url));
 
+function defaultPython(engineDir: string): string {
+  return process.platform === "win32"
+    ? join(engineDir, ".venv", "Scripts", "python.exe")
+    : join(engineDir, ".venv", "bin", "python");
+}
+
 interface RawResult {
   ok: boolean;
   diagnostics: CompilerDiagnostic[];
@@ -43,8 +49,7 @@ export class LocalCadCompiler implements CadCompiler {
     this.engineDir = resolve(
       options.engineDir ?? process.env.MYCUTS_CAD_ENGINE ?? defaultEngineDir,
     );
-    this.python =
-      options.python ?? process.env.MYCUTS_PYTHON ?? join(this.engineDir, ".venv", "bin", "python");
+    this.python = options.python ?? process.env.MYCUTS_PYTHON ?? defaultPython(this.engineDir);
     this.timeoutMs = options.timeoutMs ?? 300_000;
   }
 

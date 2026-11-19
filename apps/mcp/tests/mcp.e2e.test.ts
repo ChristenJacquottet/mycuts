@@ -7,7 +7,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import {
+  getDefaultEnvironment,
+  StdioClientTransport,
+} from "@modelcontextprotocol/sdk/client/stdio.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
@@ -36,10 +39,16 @@ function cliJson(...args: string[]) {
 
 beforeAll(async () => {
   client = new Client({ name: "mycuts-e2e", version: "0.0.0" });
+  const env = {
+    ...getDefaultEnvironment(),
+    ...(process.env.MYCUTS_PYTHON ? { MYCUTS_PYTHON: process.env.MYCUTS_PYTHON } : {}),
+    ...(process.env.MYCUTS_CAD_ENGINE ? { MYCUTS_CAD_ENGINE: process.env.MYCUTS_CAD_ENGINE } : {}),
+  };
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
       args: [join(repo, "apps/mcp/src/main.ts"), "--project", dir],
+      env,
       stderr: "pipe",
     }),
   );

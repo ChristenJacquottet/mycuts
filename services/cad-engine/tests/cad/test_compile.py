@@ -21,13 +21,13 @@ pytestmark = pytest.mark.cad
 def _compile(spec: dict, out: Path) -> dict:
     out.mkdir()
     compile_package(make_request(spec), out)
-    return json.loads((out / "resolved-design.json").read_text())
+    return json.loads((out / "resolved-design.json").read_text(encoding="utf-8"))
 
 
 def test_reference_package_is_complete_verified_and_honest(spec: dict, tmp_path: Path) -> None:
     resolved = _compile(spec, tmp_path / "pkg")
     pkg = tmp_path / "pkg"
-    manifest = json.loads((pkg / "manifest.json").read_text())
+    manifest = json.loads((pkg / "manifest.json").read_text(encoding="utf-8"))
     assert schemas.issues("artifact-manifest", manifest) == []
     assert schemas.issues("resolved-design", resolved) == []
     for artifact in manifest["artifacts"]:
@@ -54,7 +54,8 @@ def test_reference_package_is_complete_verified_and_honest(spec: dict, tmp_path:
         for c in resolved["checks"]
     )
 
-    bom = {row["part_id"]: row for row in csv.DictReader((pkg / "bom.csv").open())}
+    with (pkg / "bom.csv").open(encoding="utf-8") as bom_file:
+        bom = {row["part_id"]: row for row in csv.DictReader(bom_file)}
     assert {k: (v["length_mm"], v["width_mm"], v["quantity"]) for k, v in bom.items()} == {
         "back": ("1650", "146", "1"),
         "side": ("611", "125", "2"),
@@ -62,12 +63,11 @@ def test_reference_package_is_complete_verified_and_honest(spec: dict, tmp_path:
         "rear-ledge": ("1614", "112", "1"),
         "ledge-cleat": ("1614", "25", "1"),
     }
-    hardware = {
-        row["hardware_id"]: row["quantity"] for row in csv.DictReader((pkg / "hardware.csv").open())
-    }
+    with (pkg / "hardware.csv").open(encoding="utf-8") as hardware_file:
+        hardware = {row["hardware_id"]: row["quantity"] for row in csv.DictReader(hardware_file)}
     assert hardware["bracket.corner.38mm"] == "14"
     assert hardware["screw.wood.no8-half-inch"] == "unknown"
-    assert "price" not in (pkg / "hardware.csv").read_text().splitlines()[0]
+    assert "price" not in (pkg / "hardware.csv").read_text(encoding="utf-8").splitlines()[0]
 
     ledge = ezdxf.readfile(pkg / "parts" / "rear-ledge.dxf")
     circles = sorted(
@@ -118,7 +118,7 @@ def test_same_inputs_reproduce_equivalent_outputs_in_separate_processes(
     files are byte-identical. DXF files are semantically identical: ezdxf orders the OBJECTS
     section differently between processes, so DXF bytes are compared by content."""
     request = tmp_path / "request.json"
-    request.write_text(json.dumps(make_request(spec)))
+    request.write_text(json.dumps(make_request(spec)), encoding="utf-8")
     hashes = []
     for name in ("a", "b"):
         out = tmp_path / name
@@ -139,7 +139,7 @@ def test_same_inputs_reproduce_equivalent_outputs_in_separate_processes(
             check=False,
         )
         assert done.returncode == 0, done.stdout + done.stderr
-        artifacts = json.loads((out / "manifest.json").read_text())["artifacts"]
+        artifacts = json.loads((out / "manifest.json").read_text(encoding="utf-8"))["artifacts"]
         hashes.append({a["path"]: a["sha256"] for a in artifacts if not a["path"].endswith(".dxf")})
     assert hashes[0] == hashes[1]
     for dxf in sorted((tmp_path / "a" / "parts").glob("*.dxf")):

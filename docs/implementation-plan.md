@@ -8,21 +8,31 @@ Update it at the end of every slice, before starting the next one.
 ## Current phase
 
 Phase 1, per `SPEC.md` §26.3, with the P0-03 software spike done. Scope is frozen by §29.2, and
-the authorized run ends at the Phase 1 gate per §29.1.
+the standing ceiling in `SPEC.md` §29.1 and §29.5 remains the Phase 1 gate.
+
+**One-session authorization (2026-11-18):** The founder authorized one bounded local session on a
+separate Windows x64 worktree (starting from `d75cb892962990476d861a2177bdfcb271ca8e49`) covering
+only the council-approved independent Phase 1 slices `W0` (native Windows baseline), `W1`
+(deterministic Windows local repairs), `W2` (Python `fabrication verify` nonzero exit on readable
+semantic mismatch and `.github/workflows/ci.yml` `setup-uv` tag repair), and `W3` (aligning the
+prepared private `docs/operations/p0-03-shop-review.md` brief and local bundle with the actual
+rebuilt package). `P0-04` and all other candidate follow-on, hosted, outreach, publishing, push,
+merge, physical, or commercial work require a fresh explicit go-ahead.
 
 ## Next step
 
-The software side of the §26.3 gate is met (see "Phase 1 gate" below). The run stops here and
-reports, per §29.1; Phase 3 is not started. What remains for the gate needs people, not code:
-another person reproducing the sample, and a fabricator reviewing the package. The next
-software step, when authorized, is P0-04's local stub-model spike (not started; see Blockers).
-The ADR-019 questions are answered (slice 6).
+Complete slice `W2` (fix `services/cad-engine/src/fabrication/cli.py` so `fabrication verify`
+returns a nonzero exit status when `ok` is `false`, verify valid and invalid packages in fresh
+processes, and repair the missing bare `astral-sh/setup-uv@v10` action ref in
+`.github/workflows/ci.yml`), then `W3`, then stop and report. Outside `W0`–`W3`, what remains for
+the §26.3 gate still needs people, not code: another person reproducing the sample, and a
+fabricator reviewing the package. The ADR-019 questions are answered (slice 6).
 
 ## Phase 1 gate (§26.3 exit criteria)
 
 | Criterion | State | Evidence |
 | --- | --- | --- |
-| Full local workflow passes on the declared environment | **Met** on macOS arm64 | `just test`: CLI and MCP end-to-end suites configure, build, inspect, validate, and export; `just build-reference` and `just verify-artifacts` |
+| Full local workflow passes on the declared environment | **Met** on macOS arm64 (`d75cb89` baseline); candidate also verified locally on Windows x64 (`W1`) | Historical macOS arm64 run (`just test`, `just build-reference`, `just verify-artifacts`); Windows x64 (`Node 24.14.1`, `Python 3.12.16`) verified in slice 7 without inferring macOS candidate results |
 | Another person reproduces the sample without undocumented steps | **Not met: needs a person.** A clean clone in a fresh directory, following only the README, passed on this machine with warm package caches | Slice 5 |
 | Changing a supported dimension updates geometry, quantities, hardware, assembly data | **Met** | `test_changing_width_updates_...` (pytest) and the CLI suite: width 1650 to 1500 changes back, floor, ledge, cleat, and opening positions; sides keep their geometry hash; hardware lines unchanged as the joint rules say |
 | Invalid changes are rejected with useful diagnostics | **Met** | Four rejected template fixtures (width over maximum, self-supporting, ledge behind cleat, floor wider than sheet) fail with code and field in Python and through CLI and MCP |
@@ -38,14 +48,17 @@ The ADR-019 questions are answered (slice 6).
 | 4. Domain, repository, SDK, CLI, MCP (P1-03, P1-09, P1-10) | Domain commands, local repository with lock and recovery, contract tests, SDK, CLI, stdio MCP | Repository contract (7) and recovery (4) tests; domain tests with a fake compiler (6, labelled); CLI e2e (4) re-reads state from disk in separate processes and re-opens exports with both verifiers; MCP e2e (2) through the official client, cross-checked against the CLI | Concurrent writers on a network drive; Windows/Linux file semantics |
 | 6. ADR-019 decisions applied | `depth` is the overall footprint of the static carcass (default 629, floor and sides `depth - ply`); rails and stud doublers confirmed as mechanism parts; `SPEC.md` §4.6 and §29.5 corrected | Source arithmetic checked first: 650 = back 18 + floor 611 + gap 3 + apron 18, and BUILD.md puts the fixed front at y = 629. New pytest pins the decomposition and that a 19 mm measurement takes depth from the floor (610), not the footprint. `just test` passes; the cut list is unchanged at the default; the earlier local `out/reference-desk` project refused to build with `CATALOG_HASH_MISMATCH` and was rebuilt with `just build-reference` | Any physical check of the 629 mm footprint against the founder's room |
 | 5. Quickstart and gate (P1-11) | README setup and quickstart, `just build-reference`, `just verify-artifacts` | `git clone` of this branch into a fresh directory, then the README verbatim: `just setup` from the lockfiles, the six quickstart commands, `just build-reference`, `just verify-artifacts`, and `just test` all pass. That run caught Biome scanning the quickstart's output, now fixed | A second person; a second machine; a cold install (the pnpm store and uv cache were already warm) |
+| 7. Windows local execution repairs (W0–W1) | Native Windows `just` PowerShell recipes alongside unchanged Unix recipes, default `win32` `.venv\Scripts\python.exe` resolution in `LocalCadCompiler` and e2e suites (preserving `MYCUTS_PYTHON`), `fileURLToPath` contract output path, explicit UTF-8 reads/writes in Python tests, and LF `.gitattributes` rule preserving byte-exact reference inputs | Baseline failures measured first at `d75cb89` with cold isolated pnpm store (145 pkgs) and uv wheel cache (72 pkgs). Verified on Windows 11 x64 (`Node 24.14.1`, `pnpm 10.33.1`, `uv 0.13.7`, `Python 3.12.16`, `just 1.59.0`): `just setup`, `tsc`, `generate-contracts --check`, `ruff`, `mypy`, 36 fast Vitest tests, 26 pytest tests under default Windows `cp1252`, all 6 CLI + stdio MCP e2e tests without `MYCUTS_PYTHON`, CLI + MCP + Python re-open in a spaced NTFS path, `just build-reference`, `just verify-artifacts`, and `just licenses` | Re-running this candidate on macOS arm64; Linux; fresh candidate `git clone` LF verification (scheduled after `W3` commit); cold uv CPython 3.12 interpreter download (interpreter was warm); physical or shop review |
 
 A slice is listed here only when it satisfies all six conditions in `SPEC.md` §29.3. Record the
 verification that was actually run, not the one that was intended.
 
 ## Working, substituted, assumed
 
-**Working** (implemented and verified per §29.3): everything in the slices table, through the
-CLI and the MCP server, on macOS arm64.
+**Working** (implemented and verified per §29.3): slices 1–6 through the CLI and the MCP server
+on macOS arm64 (`d75cb892962990476d861a2177bdfcb271ca8e49` baseline), and slice 7 (`W1`) locally
+on Windows x64 (`Node 24.14.1`, `Python 3.12.16`). Keep the two platform records distinct: macOS
+candidate re-execution has not been run on this Windows host.
 
 **Test substitutes** (named as such in code):
 
@@ -78,9 +91,9 @@ CLI and the MCP server, on macOS arm64.
 | No self-supporting variant exists; the source has no legs | A complete managed kit, per §18.1 | Design work under P0-02; the frame-mounted variant is unaffected | 2026-11-02 |
 | Assembly sequence expects drilling, which §13.3 forbids for a paid kit | Kit-ready assembly; `assembly.no-customer-drilling` fails | Factory-installed fittings derived by the joint module; a design change | 2026-11-02 |
 | Cloudflare account and model credential unavailable | The non-local part of P0-04 | Founder provisions them when Phase 3 begins | 2026-11-02 |
-| P0-04 local stub-model spike not started | Early evidence on Pi reconnect and replay | In scope and unblocked; deprioritized behind the Phase 1 gate. Start from ADR-013 | 2026-11-02 |
-| CI workflow never run | Evidence that `.github/workflows/ci.yml` works on GitHub's macOS runner | The founder pushes the branch to the designated remote; this run did not push (§29.1) | 2026-11-02 |
-| OpenCascade license not declared by the OCP wheel | Distributing a container image or bundled binaries | `cadquery-ocp-novtk` declares Apache-2.0 but bundles 77 native libraries, including OpenCascade 8.0.1 (`libTK*`). Review OpenCascade's upstream license and the other bundled libraries before distribution. JS dependencies (MIT 81, ISC 7, BSD 3) and Python metadata are otherwise permissive (`just licenses`) | 2026-11-02 |
+| P0-04 local stub-model spike not started | Early evidence on Pi reconnect and replay | Held outside the 2026-11-18 `W0`–`W3` authorization; needs a fresh explicit go-ahead. Start from ADR-013 when authorized | 2026-11-02 |
+| Hosted GitHub Actions CI run failed at setup and credits are exhausted | Hosted macOS runner evidence for `.github/workflows/ci.yml` | Historical push run `41689853908` on `d75cb89` failed before repository steps because bare `astral-sh/setup-uv@v10` does not exist upstream (`W2` pins a valid release tag locally); GitHub Actions credits are currently exhausted, so hosted macOS CI remains unverified until funded and pushed with authorization | 2026-11-02 |
+| OpenCascade and bundled native libraries not declared by OCP wheel metadata | Distributing a container image or bundled binaries | `cadquery-ocp-novtk` declares Apache-2.0 in Python metadata (`bd_materials` and `ocpsvg` report `UNKNOWN`), while bundling 77 native libraries on macOS arm64 (`libTK*`, etc.) and 71 `.dll`s on Windows x64 (`TK*.dll`, `FreeImage`, `raw`/LibRaw, `OpenEXR`, `freetype`, `msvcp140`, `vcomp140`, etc.). Review upstream native licenses before distribution. Production JS dependencies (`just licenses`: MIT, ISC, BSD-2/3-Clause) are permissive | 2026-11-02 |
 | CAD asset and documentation licenses undecided | Public distribution of the template's design assets | Founder decision (§24.3); `NOTICE` says so | 2026-11-02 |
 
 The joint strategy is not a blocker: it is ported from the founder's existing design per

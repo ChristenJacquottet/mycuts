@@ -51,10 +51,12 @@ def test_work_surface_height_follows_a_measured_frame(spec: dict) -> None:
     assert _values(spec)["workSurfaceHeight"] == 730  # BUILD.md: frame height + 18 mm
 
 
-@pytest.mark.parametrize("name", sorted(json.loads((REJECTED / "expectations.json").read_text())))
+@pytest.mark.parametrize(
+    "name", sorted(json.loads((REJECTED / "expectations.json").read_text(encoding="utf-8")))
+)
 def test_rejected_fixture_fails_with_a_useful_reason(name: str) -> None:
-    expectation = json.loads((REJECTED / "expectations.json").read_text())[name]
-    spec = json.loads((REJECTED / name).read_text())
+    expectation = json.loads((REJECTED / "expectations.json").read_text(encoding="utf-8"))[name]
+    spec = json.loads((REJECTED / name).read_text(encoding="utf-8"))
     with pytest.raises(RequestRejected) as rejected:
         resolve_only(make_request(spec, "resolve"))
     found = [(d.code, d.field) for d in rejected.value.diagnostics]
