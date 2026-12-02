@@ -28,10 +28,15 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
   XSS escaping, and loopback-only HTTP server (`mycuts view <project-or-package> [--port 8731]`).
 - **Multi-client MCP config & explicit setup:** `mycuts mcp-config` now supports `--client cursor`,
   `--client claude-desktop`, `--client claude-code` (alias), and `--portable`; added explicit
-  `mycuts setup [--check]` command, compiled JS build (`pnpm run build`), standalone Python wheel
-  schema bundling (`mycuts-cad-engine` entrypoint), `Dockerfile`, `CONTRIBUTING.md`, `SECURITY.md`,
-  verbatim `LICENSE-HARDWARE` (`CERN-OHL-P-2.0`), rendered gallery (`docs/gallery/`), and a 3-OS
-  GitHub Actions CI matrix (`ubuntu-latest`, `macos-14`, `windows-latest`).
+  `mycuts setup [--check]` command, compiled JS build (`pnpm run build` + standalone `mycuts` npm
+  package prep providing `mycuts` and `mycuts-mcp`), standalone Python wheel packaging (`mycuts`
+  distribution with bundled schemas and `mycuts-cad` / `mycuts-cad-engine` entrypoints),
+  `Dockerfile`, `CONTRIBUTING.md`, `SECURITY.md`, verbatim `LICENSE-HARDWARE` (`CERN-OHL-P-2.0`),
+  rendered gallery (`docs/gallery/`), launch hero GIF & OG social preview (`docs/assets/`), static
+  GitHub Pages 3D showcase & schema publisher (`scripts/build_pages_site.py`,
+  `.github/workflows/pages.yml`), permanent schema `$id` URLs
+  (`https://christenjacquottet.github.io/mycuts/schemas/`), and a 3-OS GitHub Actions CI matrix
+  (`ubuntu-latest`, `macos-15`, `windows-latest`).
 
 ### Changed
 

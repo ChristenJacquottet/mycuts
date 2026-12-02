@@ -4,6 +4,10 @@
 
 Prompt **Claude Code, Cursor, Claude Desktop, or Codex** — or drive the CLI directly — to turn explicit millimetre parameters into a tamper-evident manufacturing package: per-part B-rep **STEP**, layered CNC **DXF** (with real dogbone corner relief), **2D sheet-nesting estimates**, dimensioned per-part **SVGs**, **BOM & hardware tables**, an **assembly plan**, and a self-contained **interactive 3D & package viewer**. Everything runs 100% locally with no account, cloud service, or API key.
 
+![Interactive 3D WebGL exploded view, dimensioned dogbone CNC drawings, 2D sheet nesting, and verification checks in mycuts](docs/assets/hero-mycuts-viewer.gif)
+
+*Recorded directly from the live local WebGL viewer (`riser.monitor.v1`, 17.6 mm measured plywood, Ø6.35 mm CNC bit, 2-piece fit test coupon, 6/6 independent package verification checks passing).*
+
 > **Status: development software, unqualified designs.** Neither template has been physically cut on a CNC router, load-tested, or reviewed by a fabricator or furniture professional yet. Nothing produced here is orderable, and passing software checks (zero overlap, B-rep validity, STEP/DXF/GLB round-trips, manifest SHA-256) are **not** structural certification or physical qualification ([ADR-012](docs/adr/ADR-012-qualification-separate-from-ci.md)). Always measure your real plywood with calipers (`--measured-thickness-mm`) and cut a scrap fit test coupon first.
 
 ---
@@ -35,7 +39,7 @@ Prompt **Claude Code, Cursor, Claude Desktop, or Codex** — or drive the CLI di
 
 ## Setup
 
-**Platform verification status:** Verified locally on **Windows 11 x64 (PowerShell)** with Node 24 and Python 3.12 (and historically on macOS Apple silicon). GitHub Actions CI defines a **3-OS matrix** (`ubuntu-latest`, `macos-14`, `windows-latest`) in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), which executes on repository push.
+**Platform verification status:** Verified locally on **Windows 11 x64 (PowerShell)** with Node 24 and Python 3.12, and across GitHub Actions CI's **3-OS matrix** (`ubuntu-latest`, `macos-15`, `windows-latest`) in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 Prerequisites: [Node.js 24](https://nodejs.org) (`.node-version` pins `24.22.2`), [pnpm 10](https://pnpm.io) (`10.33.1`), [uv](https://docs.astral.sh/uv/), and [just](https://just.systems). `uv` fetches Python 3.12 automatically if absent.
 
@@ -49,7 +53,7 @@ You can also verify or sync the local Python CAD engine explicitly via the CLI (
 node apps/cli/src/main.ts setup --check
 ```
 
-> **Packaging note:** Standalone wheel builds (`services/cad-engine` with bundled JSON schemas and `mycuts-cad-engine` CLI entrypoint) and compiled Node ESM builds (`pnpm run build`, plus `Dockerfile`) are built and verified locally; public npm (`@mycuts/cli`, `@mycuts/mcp`) and PyPI (`mycuts-cad-engine`) publication is a separate release step.
+> **Packaging note:** Standalone Python wheel builds (`services/cad-engine` packaged as `mycuts` with bundled JSON schemas and `mycuts-cad` / `mycuts-cad-engine` CLI entrypoints) and compiled Node ESM builds (`pnpm run build` + `npm pack --dry-run` under unscoped `mycuts` providing `mycuts` and `mycuts-mcp`, plus `Dockerfile`) are built and verified locally; public npm (`mycuts`) and PyPI (`mycuts`) publication is a separate release step.
 
 > **Windows PowerShell 5.1 note:** Progress lines written to stderr (such as `Building...` or `just` echoing recipes) may render in red even when exit status is `0`; check `$LASTEXITCODE`.
 
