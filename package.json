@@ -1,16 +1,63 @@
 {
   "name": "mycuts",
+  "version": "0.1.0",
   "private": true,
+  "description": "Parametric CNC sheet-furniture compiler, local CLI, and stdio MCP server.",
   "license": "Apache-2.0",
   "type": "module",
+  "homepage": "https://christenjacquottet.github.io/mycuts/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ChristenJacquottet/mycuts.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ChristenJacquottet/mycuts/issues"
+  },
+  "keywords": [
+    "cnc",
+    "cad",
+    "furniture",
+    "dxf",
+    "step",
+    "mcp",
+    "woodworking",
+    "build123d",
+    "claude",
+    "cursor"
+  ],
+  "bin": {
+    "mycuts": "./dist/apps/cli/src/main.js",
+    "mycuts-mcp": "./dist/apps/mcp/src/main.js"
+  },
+  "files": [
+    "dist/apps/cli/src/**/*.js",
+    "dist/apps/mcp/src/**/*.js",
+    "dist/packages/catalog/**",
+    "dist/packages/design-schema/**",
+    "dist/packages/domain/**",
+    "dist/packages/fabrication-sdk/**",
+    "dist/packages/repositories/local/**",
+    "LICENSE",
+    "LICENSE-HARDWARE",
+    "NOTICE",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "packageManager": "pnpm@10.33.1",
   "engines": {
     "node": ">=24.11.0 <25"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/prepare-dist.ts",
     "cli": "node apps/cli/src/main.ts",
     "mcp": "node apps/mcp/src/main.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "ajv": "8.20.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.4",

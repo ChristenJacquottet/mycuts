@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://mycuts.invalid/schemas/common.schema.json",
+  "$id": "https://christenjacquottet.github.io/mycuts/schemas/common.schema.json",
   "title": "Common",
   "description": "Shared definitions. The .invalid host is a reserved identifier and is never fetched.",
   "$defs": {

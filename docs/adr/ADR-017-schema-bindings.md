@@ -26,8 +26,9 @@ codes against.
 - Cross-language agreement is a test, not an assumption: both suites run every file in
   `fixtures/accepted` and `fixtures/rejected`, and both reproduce the canonical serialization
   vectors in `fixtures/canonical` byte for byte (ADR-020).
-- Schemas use `$id`s under `https://mycuts.invalid/schemas/`. The `.invalid` top-level domain is
-  reserved and never resolves, so the IDs are identifiers only, and nothing is fetched.
+- Schemas use permanent `$id`s under `https://christenjacquottet.github.io/mycuts/schemas/`
+  (upgraded from the initial `.invalid` placeholder). Runtime validation still resolves schemas
+  locally from disk/bundled package resources with zero network fetches.
 
 ## Consequences
 

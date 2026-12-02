@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://mycuts.invalid/schemas/build.schema.json",
+  "$id": "https://christenjacquottet.github.io/mycuts/schemas/build.schema.json",
   "title": "Build",
   "description": "Execution record for one compile of one revision (SPEC §9.1, §17.2). State changes while running; a succeeded build's outputs are immutable. In local mode the build is also the job.",
   "type": "object",

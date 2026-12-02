@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://mycuts.invalid/schemas/resolved-design.schema.json",
+  "$id": "https://christenjacquottet.github.io/mycuts/schemas/resolved-design.schema.json",
   "title": "ResolvedDesign",
   "description": "Parts, operations, joints, hardware, and assembly dependencies produced by a pinned compiler from one revision (SPEC §9.4).",
   "type": "object",

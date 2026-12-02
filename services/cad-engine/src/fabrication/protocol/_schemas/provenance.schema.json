@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://mycuts.invalid/schemas/provenance.schema.json",
+  "$id": "https://christenjacquottet.github.io/mycuts/schemas/provenance.schema.json",
   "title": "Provenance",
   "description": "Schema, template, catalog, rule-set, compiler, and kernel versions behind one build (SPEC §9.4, §9.6).",
   "type": "object",

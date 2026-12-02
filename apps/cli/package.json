@@ -17,7 +17,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/mycuts/mycuts.git",
+    "url": "https://github.com/ChristenJacquottet/mycuts.git",
     "directory": "apps/cli"
   },
   "engines": {

@@ -1,5 +1,5 @@
 [project]
-name = "mycuts-cad-engine"
+name = "mycuts"
 version = "0.1.0"
 description = "mycuts CAD compiler: resolves a design revision into verified B-rep STEP, layered CNC DXF, GLB, drawings, nesting estimates, and manufacturing packages."
 readme = "README.md"
@@ -23,12 +23,13 @@ dependencies = [
 ]
 
 [project.scripts]
+mycuts-cad = "fabrication.cli:main"
 mycuts-cad-engine = "fabrication.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/mycuts/mycuts"
-Repository = "https://github.com/mycuts/mycuts"
-Issues = "https://github.com/mycuts/mycuts/issues"
+Homepage = "https://christenjacquottet.github.io/mycuts/"
+Repository = "https://github.com/ChristenJacquottet/mycuts"
+Issues = "https://github.com/ChristenJacquottet/mycuts/issues"
 
 [dependency-groups]
 dev = [

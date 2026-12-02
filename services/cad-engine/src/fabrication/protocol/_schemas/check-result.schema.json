@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://mycuts.invalid/schemas/check-result.schema.json",
+  "$id": "https://christenjacquottet.github.io/mycuts/schemas/check-result.schema.json",
   "title": "CheckResult",
   "description": "One structured check result (SPEC §12.2). Statuses are never flattened into one badge, and a software pass is never evidence of structural safety (ADR-012).",
   "type": "object",

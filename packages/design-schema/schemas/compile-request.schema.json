@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://mycuts.invalid/schemas/compile-request.schema.json",
+  "$id": "https://christenjacquottet.github.io/mycuts/schemas/compile-request.schema.json",
   "title": "CompileRequest",
   "description": "The worker protocol: everything the CAD engine needs, by value and hash-pinned, so the compiler reads no catalog or project state of its own (SPEC §11.3, §11.4).",
   "type": "object",

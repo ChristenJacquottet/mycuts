@@ -43,7 +43,10 @@ export interface BuildMcpConfigOptions {
 export const DEFAULT_MCP_SERVER_NAME = "mycuts";
 export const MCP_SERVER_NAME_RE = /^[A-Za-z0-9_-]+$/;
 
-const defaultEntryPath = fileURLToPath(new URL("../../mcp/src/main.ts", import.meta.url));
+const defaultEntryExt = import.meta.url.endsWith(".js") ? "js" : "ts";
+const defaultEntryPath = fileURLToPath(
+  new URL(`../../mcp/src/main.${defaultEntryExt}`, import.meta.url),
+);
 
 function resolveEnvPath(value: string): string {
   // Preserve Windows drive/UNC paths unchanged even when unit-tested on POSIX hosts.

@@ -9,7 +9,7 @@ export const SCHEMA_VERSION = "0.1.0";
 export const schemaDir = fileURLToPath(new URL("../schemas/", import.meta.url));
 export const fixtureDir = fileURLToPath(new URL("../fixtures/", import.meta.url));
 
-const ID_BASE = "https://mycuts.invalid/schemas/";
+const ID_BASE = "https://christenjacquottet.github.io/mycuts/schemas/";
 
 export const schemaNames = [
   "artifact-manifest",

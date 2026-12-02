@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://mycuts.invalid/schemas/design-spec.schema.json",
+  "$id": "https://christenjacquottet.github.io/mycuts/schemas/design-spec.schema.json",
   "title": "DesignSpec",
   "description": "Explicit template selection and complete parameter configuration (SPEC §9.1, §9.3). Client-editable. Ownership, revision IDs, review status, and orderability are server-owned and cannot appear here. Template-specific parameters are validated a second time against the template manifest's parameterSchema.",
   "type": "object",

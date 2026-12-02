@@ -128,7 +128,7 @@ reproduces the source cut list for every part it generates. Nothing executes `bu
 | Ported joint: butt joints with face-mounted braces, drilled at assembly | `services/cad-engine/src/fabrication/joints/butt_corner_brace.py` and the template manifest (ADR-018) | P0-02 selection and condition-5 review; factory fittings for a kit |
 | DXF layer convention `mycuts.dxf-operations@0.1.0`, no cutter compensation | `export/settings.py`, `export/geometry_files.py` (ADR-016) | A shop's accepted convention |
 | Node 24 / Python 3.12 / pinned CAD stack, macOS arm64 only tested | `.node-version`, `pyproject.toml`, lockfiles (ADR-015) | A tested installation matrix |
-| `https://mycuts.invalid/schemas/` schema IDs | Every `$id` (ADR-017) | A real domain when the project has one |
+| `https://christenjacquottet.github.io/mycuts/schemas/` schema IDs | Every `$id` (ADR-017) | Custom domain if adopted later (GitHub Pages serves schemas live under `/schemas/`) |
 | NOTICE copyright holder "the mycuts contributors" | `NOTICE` | Founder's choice of holder (founder or venture) |
 
 ## How to resume

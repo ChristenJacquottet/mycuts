@@ -2,7 +2,7 @@
 // (SPEC §11.4, local mode). Requests travel as files, results as one JSON line on stdout; the
 // engine's stderr is captured so a caller's own stdout (an MCP stream) stays clean.
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { accessSync, constants, existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -32,12 +32,39 @@ export interface LocalCadOptions {
   timeoutMs?: number;
 }
 
-const defaultEngineDir = fileURLToPath(new URL("../../../services/cad-engine/", import.meta.url));
+const defaultEngineDir = (() => {
+  for (const rel of ["../../../services/cad-engine/", "../../../../services/cad-engine/"]) {
+    const dir = fileURLToPath(new URL(rel, import.meta.url));
+    if (existsSync(dir)) return dir;
+  }
+  return fileURLToPath(new URL("../../../services/cad-engine/", import.meta.url));
+})();
 
 function defaultPython(engineDir: string): string {
   return process.platform === "win32"
     ? join(engineDir, ".venv", "Scripts", "python.exe")
     : join(engineDir, ".venv", "bin", "python");
+}
+
+function findCadBinaryOnPath(names: readonly string[]): string | null {
+  const rawPath = process.env.PATH ?? "";
+  const dirs = rawPath.split(process.platform === "win32" ? ";" : ":").filter(Boolean);
+  const exts = process.platform === "win32" ? [".exe", ""] : [""];
+  const mode = process.platform === "win32" ? constants.F_OK : constants.X_OK;
+  for (const name of names) {
+    for (const dir of dirs) {
+      for (const ext of exts) {
+        const candidate = join(dir, `${name}${ext}`);
+        try {
+          accessSync(candidate, mode);
+          return candidate;
+        } catch {
+          // continue searching PATH
+        }
+      }
+    }
+  }
+  return null;
 }
 
 interface RawResult {
@@ -69,10 +96,10 @@ export class LocalCadCompiler implements CadCompiler {
       this.command = venvPython;
       this.baseArgs = ["-m", "fabrication"];
     } else {
-      // Fallback to a pre-installed `mycuts-cad-engine` wheel entrypoint on PATH.
+      // Fallback to a pre-installed `mycuts-cad` or `mycuts-cad-engine` wheel entrypoint on PATH.
       // Never auto-download wheels implicitly during MCP tool calls; run `mycuts setup` explicitly.
       this.python = null;
-      this.command = "mycuts-cad-engine";
+      this.command = findCadBinaryOnPath(["mycuts-cad", "mycuts-cad-engine"]) ?? "mycuts-cad";
       this.baseArgs = [];
     }
     this.timeoutMs = options.timeoutMs ?? 300_000;
@@ -99,7 +126,7 @@ export class LocalCadCompiler implements CadCompiler {
         clearTimeout(timer);
         const hint = this.python
           ? `The CAD engine's Python was not found at ${this.python}. Run \`mycuts setup\` (or \`just setup\`, or set MYCUTS_PYTHON).`
-          : "The CAD engine is not installed locally and `mycuts-cad-engine` is not on PATH. Run `mycuts setup` (or `just setup`, or install the wheel with `uv tool install`).";
+          : "The CAD engine is not installed locally and neither `mycuts-cad` nor `mycuts-cad-engine` is on PATH. Run `mycuts setup` (or `just setup`, or install the `mycuts` Python package with `uv tool install mycuts`).";
         fail(
           new DomainError(
             "COMPILER_UNAVAILABLE",

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://mycuts.invalid/schemas/hardware-profile.schema.json",
+  "$id": "https://christenjacquottet.github.io/mycuts/schemas/hardware-profile.schema.json",
   "title": "HardwareProfile",
   "description": "Engineering specification for one hardware item (SPEC §10.2). Retailer SKUs, prices, and availability are separate sourcing records and never appear here.",
   "type": "object",

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://mycuts.invalid/schemas/template-manifest.schema.json",
+  "$id": "https://christenjacquottet.github.io/mycuts/schemas/template-manifest.schema.json",
   "title": "TemplateManifest",
   "description": "Versioned template metadata (SPEC §10.3). The Python implementation is trusted code tied to this version.",
   "type": "object",

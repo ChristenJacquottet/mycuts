@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://mycuts.invalid/schemas/material-profile.schema.json",
+  "$id": "https://christenjacquottet.github.io/mycuts/schemas/material-profile.schema.json",
   "title": "MaterialProfile",
   "description": "Versioned material facts (SPEC §10.1). Mechanical properties are never inferred from a marketing label; unknowns stay null.",
   "type": "object",

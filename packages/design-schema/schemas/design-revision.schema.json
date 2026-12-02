@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://mycuts.invalid/schemas/design-revision.schema.json",
+  "$id": "https://christenjacquottet.github.io/mycuts/schemas/design-revision.schema.json",
   "title": "DesignRevision",
   "description": "Immutable snapshot of a DesignSpec (SPEC §9.5, ADR-006). Written once; edits create a new revision with a parent link.",
   "type": "object",

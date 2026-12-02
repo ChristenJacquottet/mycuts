@@ -9,7 +9,7 @@ from typing import Any
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
-ID_BASE = "https://mycuts.invalid/schemas/"
+ID_BASE = "https://christenjacquottet.github.io/mycuts/schemas/"
 
 
 def schema_dir() -> Path:

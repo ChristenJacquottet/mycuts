@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://mycuts.invalid/schemas/artifact-manifest.schema.json",
+  "$id": "https://christenjacquottet.github.io/mycuts/schemas/artifact-manifest.schema.json",
   "title": "ArtifactManifest",
   "description": "Declares every document a manufacturing package holds, with hashes, and every document still required for the intended workflow (SPEC §14.1, §29.2).",
   "type": "object",

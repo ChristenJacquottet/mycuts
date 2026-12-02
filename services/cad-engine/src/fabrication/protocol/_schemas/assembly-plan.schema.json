@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://mycuts.invalid/schemas/assembly-plan.schema.json",
+  "$id": "https://christenjacquottet.github.io/mycuts/schemas/assembly-plan.schema.json",
   "title": "AssemblyPlan",
   "description": "Authored assembly dependency graph with compiler-filled part IDs and hardware counts (SPEC §13.1, §13.2). Torque values and assembly times are never invented.",
   "type": "object",
