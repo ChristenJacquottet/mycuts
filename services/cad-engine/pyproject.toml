@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "mycuts CAD compiler: resolves a design revision into verified B-rep STEP, layered CNC DXF, GLB, drawings, nesting estimates, and manufacturing packages."
 readme = "README.md"
 license = "Apache-2.0"
+license-files = ["LICENSE", "LICENSE-HARDWARE", "NOTICE"]
 requires-python = ">=3.12,<3.13"
 keywords = ["cad", "cnc", "build123d", "opencascade", "dxf", "step", "furniture", "woodworking"]
 classifiers = [

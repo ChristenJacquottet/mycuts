@@ -16,8 +16,6 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
-from fabrication.compiler.pipeline import compile_package
-from fabrication.export.verify import verify_manifest, verify_package
 from fabrication.protocol.canonical import canonical_sha256
 
 REPO = Path(__file__).resolve().parents[1]
@@ -27,6 +25,7 @@ OG_IMAGE_SRC = REPO / "docs" / "assets" / "og-preview.png"
 PAGES_BASE_URL = "https://christenjacquottet.github.io/mycuts"
 REPO_URL = "https://github.com/ChristenJacquottet/mycuts"
 SAMPLE_ZIP_NAME = "mycuts-riser-monitor-v1-sample.zip"
+LICENSE_FILES = ("LICENSE", "LICENSE-HARDWARE", "NOTICE")
 FIXED_ZIP_DATE = (2026, 1, 1, 0, 0, 0)
 
 
@@ -108,6 +107,8 @@ def _build_riser_request() -> dict[str, Any]:
 
 
 def _verify_compiled_package(pkg_dir: Path) -> list[dict[str, Any]]:
+    from fabrication.export.verify import verify_manifest, verify_package
+
     manifest_check, resolved = verify_manifest(pkg_dir)
     checks = [manifest_check]
     if resolved is not None:
@@ -125,19 +126,48 @@ def _verify_compiled_package(pkg_dir: Path) -> list[dict[str, Any]]:
 
 def _write_deterministic_zip(pkg_dir: Path, zip_path: Path) -> None:
     zip_path.parent.mkdir(parents=True, exist_ok=True)
-    files = sorted(p for p in pkg_dir.rglob("*") if p.is_file())
+    # Place root LICENSE, LICENSE-HARDWARE (CERN-OHL-P-2.0 §§3-4), and NOTICE at the
+    # archive root so standalone ZIP distribution carries all required notices while the
+    # nested mycuts-riser-monitor-v1/ package stays untampered for manifest verification.
+    entries: list[tuple[str, bytes]] = []
+    for name in LICENSE_FILES:
+        src = REPO / name
+        if not src.is_file():
+            raise FileNotFoundError(
+                f"Required distribution license file missing: {src}"
+            )
+        entries.append((name, src.read_bytes()))
+    for file_path in sorted(p for p in pkg_dir.rglob("*") if p.is_file()):
+        rel = file_path.relative_to(pkg_dir).as_posix()
+        entries.append((f"mycuts-riser-monitor-v1/{rel}", file_path.read_bytes()))
+
     with zipfile.ZipFile(
         zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
     ) as zf:
-        for file_path in files:
-            rel = file_path.relative_to(pkg_dir).as_posix()
+        for arcname, payload in entries:
             info = zipfile.ZipInfo(
-                filename=f"mycuts-riser-monitor-v1/{rel}",
+                filename=arcname,
                 date_time=FIXED_ZIP_DATE,
             )
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
-            zf.writestr(info, file_path.read_bytes())
+            zf.writestr(info, payload)
+
+
+def _verify_sample_zip(zip_path: Path) -> None:
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        names = set(zf.namelist())
+        missing = [name for name in LICENSE_FILES if name not in names]
+        if missing:
+            raise RuntimeError(
+                f"Sample ZIP {zip_path.name} is missing required license files: {', '.join(missing)}"
+            )
+        for name in LICENSE_FILES:
+            expected = (REPO / name).read_bytes()
+            if zf.read(name) != expected:
+                raise RuntimeError(
+                    f"Sample ZIP {zip_path.name} entry {name} does not match repository root"
+                )
 
 
 def _build_root_index_html(viewer_html: str, verified_count: int) -> str:
@@ -257,6 +287,8 @@ def _render_schemas_index(schema_files: list[Path]) -> str:
 
 
 def build_site(out_dir: Path) -> dict[str, Any]:
+    from fabrication.compiler.pipeline import compile_package
+
     out_dir = out_dir.resolve()
     if out_dir.exists():
         shutil.rmtree(out_dir)
@@ -281,9 +313,10 @@ def build_site(out_dir: Path) -> dict[str, Any]:
             newline="\n",
         )
 
-        # Create verified downloadable sample manufacturing package ZIP.
+        # Create and re-open verified downloadable sample manufacturing package ZIP.
         zip_path = out_dir / "downloads" / SAMPLE_ZIP_NAME
         _write_deterministic_zip(pkg_dir, zip_path)
+        _verify_sample_zip(zip_path)
 
     # Copy all 13 canonical JSON Schemas to site/schemas/.
     schemas_out = out_dir / "schemas"
@@ -313,6 +346,7 @@ def build_site(out_dir: Path) -> dict[str, Any]:
         "schemasCopied": len(schema_files),
         "sampleZip": str(zip_path),
         "sampleZipBytes": zip_path.stat().st_size,
+        "sampleZipLicenses": list(LICENSE_FILES),
         "ogImageIncluded": (out_dir / "assets" / "og-preview.png").is_file(),
     }
 
