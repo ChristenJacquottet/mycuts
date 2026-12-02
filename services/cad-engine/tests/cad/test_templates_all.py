@@ -192,10 +192,12 @@ def test_fixed_desk_remains_regression_control_for_customer_drilling_and_v010_co
     checks = {c["checkId"]: c for c in resolved["checks"]}
     assert checks["assembly.no-customer-drilling"]["status"] == "fail"
 
-    # Synthesize a strict legacy 0.1.0 package (no drawings/*.svg, dxfConvention 0.1.0)
+    # Synthesize a strict legacy 0.1.0 package (no drawings/*.svg or viewer files, dxfConvention 0.1.0)
     legacy = tmp_path / "legacy-010"
     shutil.copytree(pkg, legacy)
     shutil.rmtree(legacy / "drawings")
+    (legacy / "preview" / "part-map.json").unlink(missing_ok=True)
+    (legacy / "preview" / "viewer.html").unlink(missing_ok=True)
     res_legacy = json.loads((legacy / "resolved-design.json").read_text(encoding="utf-8"))
     prov_legacy = json.loads((legacy / "provenance.json").read_text(encoding="utf-8"))
     res_legacy["provenance"]["exportSettings"]["dxfConvention"]["version"] = "0.1.0"
@@ -211,7 +213,10 @@ def test_fixed_desk_remains_regression_control_for_customer_drilling_and_v010_co
     )
     manifest = json.loads((legacy / "manifest.json").read_text(encoding="utf-8"))
     manifest["artifacts"] = [
-        a for a in manifest["artifacts"] if not a["path"].startswith("drawings/")
+        a
+        for a in manifest["artifacts"]
+        if not a["path"].startswith("drawings/")
+        and a["path"] not in ("preview/part-map.json", "preview/viewer.html")
     ]
     for a in manifest["artifacts"]:
         raw = (legacy / a["path"]).read_bytes()

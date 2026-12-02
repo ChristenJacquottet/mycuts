@@ -504,6 +504,36 @@ def verify_drawings(package: Path, resolved: dict[str, Any]) -> list[str]:
                         problems.append(
                             f"drawings/sheet-estimate.svg does not include instance {inst['instanceId']}"
                         )
+
+    part_map_path = package / "preview" / "part-map.json"
+    viewer_path = package / "preview" / "viewer.html"
+    if conv_version != "0.1.0" or part_map_path.exists():
+        if not part_map_path.is_file():
+            problems.append("preview/part-map.json is missing")
+        else:
+            try:
+                pm = json.loads(part_map_path.read_text(encoding="utf-8"))
+                expected_iids = {
+                    inst["instanceId"] for p in resolved["parts"] for inst in p["instances"]
+                }
+                got_iids = set(pm.get("nodes", {}).keys()) if isinstance(pm, dict) else set()
+                if got_iids != expected_iids:
+                    problems.append(
+                        f"preview/part-map.json nodes {sorted(got_iids)} != {sorted(expected_iids)}"
+                    )
+            except Exception as exc:  # noqa: BLE001
+                problems.append(f"preview/part-map.json is invalid JSON ({exc})")
+    if conv_version != "0.1.0" or viewer_path.exists():
+        if not viewer_path.is_file():
+            problems.append("preview/viewer.html is missing")
+        else:
+            html_text = viewer_path.read_text(encoding="utf-8")
+            if "./assembly.glb" not in html_text or "./part-map.json" not in html_text:
+                problems.append(
+                    "preview/viewer.html does not reference assembly.glb and part-map.json"
+                )
+            if "NOT ORDERABLE" not in html_text:
+                problems.append("preview/viewer.html is missing the unqualified status banner")
     return problems
 
 

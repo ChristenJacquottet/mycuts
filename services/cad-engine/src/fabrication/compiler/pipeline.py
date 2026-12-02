@@ -11,7 +11,7 @@ from typing import Any
 from fabrication.assembly.plan import compile_plan
 from fabrication.compiler.resolve import resolve_request
 from fabrication.composition import Composition, PartDefinition
-from fabrication.export import drawings, geometry_files, nesting, package, tables
+from fabrication.export import drawings, geometry_files, nesting, package, tables, viewer
 from fabrication.export.settings import (
     DXF_CONVENTION,
     EXPORT_SETTINGS,
@@ -346,6 +346,9 @@ def compile_package(request: dict[str, Any], out_dir: Path) -> dict[str, Any]:
     geometry_files.write_glb(
         [instances[k] for k in sorted(instances)], out_dir / "preview" / "assembly.glb"
     )
+    part_map = viewer.build_part_map(resolved)
+    _write(out_dir / "preview" / "part-map.json", _json(part_map))
+    _write(out_dir / "preview" / "viewer.html", viewer.render_viewer_html(resolved, part_map))
     _write(out_dir / "bom.csv", tables.bom_csv(parts))
     _write(out_dir / "hardware.csv", tables.hardware_csv(hardware_lines))
     _write(out_dir / "assembly" / "assembly-plan.json", _json(plan))

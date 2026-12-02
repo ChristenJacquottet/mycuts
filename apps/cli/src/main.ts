@@ -19,6 +19,7 @@ import {
   MCP_SERVER_NAME_RE,
   type McpClientFormat,
 } from "./mcp-config.ts";
+import { openInBrowser, startViewerServer } from "./viewer-server.ts";
 
 const USAGE = `mycuts — configure, build, inspect, and export desk designs locally.
 
@@ -36,6 +37,8 @@ Usage:
   mycuts job <dir> <build-id>                      Show one build record
   mycuts export <dir> --output <dir>               Write the manufacturing package
   mycuts verify <package-dir> [--hashes-only]      Re-check hashes, schemas, and geometry/tables
+  mycuts view <project-or-package> [--port 8731] [--no-open]
+                                                   Serve the interactive 3D & package viewer locally
   mycuts mcp-config <dir> [--client json|claude|codex] [--name <name>] [--portable]
                                                    Emit stdio MCP config with resolved paths
 
@@ -71,6 +74,8 @@ const options = {
   set: { type: "string", multiple: true },
   client: { type: "string" },
   name: { type: "string" },
+  port: { type: "string" },
+  "no-open": { type: "boolean", default: false },
   portable: { type: "boolean", default: false },
   "hashes-only": { type: "boolean", default: false },
   json: { type: "boolean", default: false },
@@ -264,6 +269,30 @@ async function run(argv: string[], print: Printer): Promise<number> {
         geometry: !values["hashes-only"],
       });
       print.result(result, () => formatVerify(result));
+      return 0;
+    }
+    case "view": {
+      const target = positional(positionals, 1, "project-or-package");
+      const port = values.port !== undefined ? number("port", values.port) : 8731;
+      if (!Number.isInteger(port) || port < 0 || port > 65535) {
+        throw new UsageError(`--port must be an integer between 0 and 65535, got "${values.port}"`);
+      }
+      const handle = await startViewerServer(target, { port });
+      print.result(
+        { url: handle.url, port: handle.port, packageDir: handle.packageDir },
+        () =>
+          `mycuts viewer running at ${handle.url}\n  package: ${handle.packageDir}\n  Press Ctrl+C to stop.`,
+      );
+      if (!values["no-open"] && !values.json && process.stdout.isTTY) {
+        openInBrowser(handle.url);
+      }
+      await new Promise<void>((done) => {
+        const stop = () => {
+          void handle.close().finally(done);
+        };
+        process.once("SIGINT", stop);
+        process.once("SIGTERM", stop);
+      });
       return 0;
     }
     case "mcp-config": {

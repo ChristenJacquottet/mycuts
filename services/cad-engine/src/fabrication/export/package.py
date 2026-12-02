@@ -37,10 +37,6 @@ REQUIRED_NOT_PRESENT = [
     ("assembly/illustrations/", "Assembly illustrations. " + DEFERRED),
     ("packaging/packing-plan.json", "Packing plan; needs a reviewed packaging recipe. " + DEFERRED),
     ("packaging/labels.pdf", "Part and hardware-bag labels. " + DEFERRED),
-    (
-        "preview/part-map.json",
-        "Viewer part map; GLB node names carry part instance IDs meanwhile.",
-    ),
 ]
 
 STATUS_STATEMENT = (
