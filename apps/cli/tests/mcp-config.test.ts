@@ -1,6 +1,6 @@
 // Fast tests for `mycuts mcp-config` and the MCP entrypoint's CLI usage flags.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -76,76 +76,83 @@ describe("mcp-config", () => {
   });
 
   it("works from an external working directory via the CLI and validates options", () => {
-    const outside = mkdtempSync(join(tmpdir(), "mycuts-outside-"));
+    const outside = realpathSync(mkdtempSync(join(tmpdir(), "mycuts-outside-")));
     const relativeProject = join("nested desk", "project");
+    try {
+      const jsonOut = runCli(["mcp-config", relativeProject], { cwd: outside });
+      expect(jsonOut.status, jsonOut.stderr).toBe(0);
+      const parsed = JSON.parse(jsonOut.stdout);
+      expect(parsed.mcpServers.mycuts.command).toBe(process.execPath);
+      expect(parsed.mcpServers.mycuts.args).toEqual([
+        resolve(mcpEntry),
+        "--project",
+        resolve(outside, relativeProject),
+      ]);
 
-    const jsonOut = runCli(["mcp-config", relativeProject], { cwd: outside });
-    expect(jsonOut.status, jsonOut.stderr).toBe(0);
-    const parsed = JSON.parse(jsonOut.stdout);
-    expect(parsed.mcpServers.mycuts.command).toBe(process.execPath);
-    expect(parsed.mcpServers.mycuts.args).toEqual([
-      resolve(mcpEntry),
-      "--project",
-      resolve(outside, relativeProject),
-    ]);
-
-    const claudeOut = runCli(["mcp-config", relativeProject, "--client", "claude"], {
-      cwd: outside,
-    });
-    expect(claudeOut.status, claudeOut.stderr).toBe(0);
-    expect(JSON.parse(claudeOut.stdout)).toMatchObject({
-      type: "stdio",
-      command: process.execPath,
-      args: [resolve(mcpEntry), "--project", resolve(outside, relativeProject)],
-    });
-
-    const codexOut = runCli(["mcp-config", relativeProject, "--client", "codex"], { cwd: outside });
-    expect(codexOut.status, codexOut.stderr).toBe(0);
-    expect(codexOut.stdout).toContain("[mcp_servers.mycuts]");
-
-    const structured = runCli(["mcp-config", relativeProject, "--json"], { cwd: outside });
-    expect(structured.status, structured.stderr).toBe(0);
-    expect(JSON.parse(structured.stdout)).toMatchObject({
-      client: "json",
-      serverName: "mycuts",
-      projectDir: resolve(outside, relativeProject),
-      entry: resolve(mcpEntry),
-    });
-
-    const badClient = runCli(["mcp-config", relativeProject, "--client", "unknown"], {
-      cwd: outside,
-    });
-    expect(badClient.status).toBe(2);
-    expect(badClient.stderr).toContain("--client must be json, claude, claude-code");
-
-    const cursorOut = runCli(["mcp-config", relativeProject, "--client", "cursor"], {
-      cwd: outside,
-    });
-    expect(cursorOut.status, cursorOut.stderr).toBe(0);
-    expect(JSON.parse(cursorOut.stdout).mcpServers.mycuts.args).toEqual([
-      resolve(mcpEntry),
-      "--project",
-      resolve(outside, relativeProject),
-    ]);
-
-    const desktopJson = runCli(
-      ["mcp-config", relativeProject, "--client", "claude-desktop", "--json"],
-      {
+      const claudeOut = runCli(["mcp-config", relativeProject, "--client", "claude"], {
         cwd: outside,
-      },
-    );
-    expect(desktopJson.status, desktopJson.stderr).toBe(0);
-    expect(JSON.parse(desktopJson.stdout).targetPathHint).toContain("claude_desktop_config.json");
+      });
+      expect(claudeOut.status, claudeOut.stderr).toBe(0);
+      expect(JSON.parse(claudeOut.stdout)).toMatchObject({
+        type: "stdio",
+        command: process.execPath,
+        args: [resolve(mcpEntry), "--project", resolve(outside, relativeProject)],
+      });
 
-    const claudeCodeOut = runCli(["mcp-config", relativeProject, "--client", "claude-code"], {
-      cwd: outside,
-    });
-    expect(claudeCodeOut.status, claudeCodeOut.stderr).toBe(0);
-    expect(JSON.parse(claudeCodeOut.stdout).type).toBe("stdio");
+      const codexOut = runCli(["mcp-config", relativeProject, "--client", "codex"], {
+        cwd: outside,
+      });
+      expect(codexOut.status, codexOut.stderr).toBe(0);
+      expect(codexOut.stdout).toContain("[mcp_servers.mycuts]");
 
-    const badName = runCli(["mcp-config", relativeProject, "--name", "bad.name"], { cwd: outside });
-    expect(badName.status).toBe(2);
-    expect(badName.stderr).toContain("--name must use only");
+      const structured = runCli(["mcp-config", relativeProject, "--json"], { cwd: outside });
+      expect(structured.status, structured.stderr).toBe(0);
+      expect(JSON.parse(structured.stdout)).toMatchObject({
+        client: "json",
+        serverName: "mycuts",
+        projectDir: resolve(outside, relativeProject),
+        entry: resolve(mcpEntry),
+      });
+
+      const badClient = runCli(["mcp-config", relativeProject, "--client", "unknown"], {
+        cwd: outside,
+      });
+      expect(badClient.status).toBe(2);
+      expect(badClient.stderr).toContain("--client must be json, claude, claude-code");
+
+      const cursorOut = runCli(["mcp-config", relativeProject, "--client", "cursor"], {
+        cwd: outside,
+      });
+      expect(cursorOut.status, cursorOut.stderr).toBe(0);
+      expect(JSON.parse(cursorOut.stdout).mcpServers.mycuts.args).toEqual([
+        resolve(mcpEntry),
+        "--project",
+        resolve(outside, relativeProject),
+      ]);
+
+      const desktopJson = runCli(
+        ["mcp-config", relativeProject, "--client", "claude-desktop", "--json"],
+        {
+          cwd: outside,
+        },
+      );
+      expect(desktopJson.status, desktopJson.stderr).toBe(0);
+      expect(JSON.parse(desktopJson.stdout).targetPathHint).toContain("claude_desktop_config.json");
+
+      const claudeCodeOut = runCli(["mcp-config", relativeProject, "--client", "claude-code"], {
+        cwd: outside,
+      });
+      expect(claudeCodeOut.status, claudeCodeOut.stderr).toBe(0);
+      expect(JSON.parse(claudeCodeOut.stdout).type).toBe("stdio");
+
+      const badName = runCli(["mcp-config", relativeProject, "--name", "bad.name"], {
+        cwd: outside,
+      });
+      expect(badName.status).toBe(2);
+      expect(badName.stderr).toContain("--name must use only");
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 
   it("handles --help and invalid flags cleanly in apps/mcp/src/main.ts", () => {
