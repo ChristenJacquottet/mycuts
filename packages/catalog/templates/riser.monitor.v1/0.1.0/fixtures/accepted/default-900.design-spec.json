@@ -13,7 +13,8 @@
     "cornerRadius": 15,
     "centerDivider": true,
     "rearCableNotch": true,
-    "cutterDiameter": 6.35,
+    "includeFitCoupon": true,
+    "cutterDiameterMm": 6.35,
     "jointClearance": 0.2
   },
   "materialSelection": {

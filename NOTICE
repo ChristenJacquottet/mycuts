@@ -4,8 +4,8 @@ Copyright 2026 the mycuts contributors
 Software code in this repository is licensed under the Apache License, Version 2.0 (see LICENSE).
 
 Parametric CAD template designs, plans, and generated drawing assets authored in this repository
-are licensed under the CERN Open Hardware Licence Version 2 - Permissive (CERN-OHL-P-2.0) unless
-otherwise stated in a template manifest.
+are licensed under the CERN Open Hardware Licence Version 2 - Permissive (CERN-OHL-P-2.0; full
+verbatim text in LICENSE-HARDWARE) unless otherwise stated in a template manifest.
 
 Imported reference material under docs/reference/ is historical design input preserved for
 traceability and is not licensed product.

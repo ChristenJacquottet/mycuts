@@ -1,7 +1,7 @@
 // Repository-wide public hygiene checks: prevent internal paths, hostnames, and test-trial labels
 // from leaking into tracked files, and verify every catalog template declares an explicit license.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -45,9 +45,17 @@ describe("public repository hygiene", () => {
       if (rel === "packages/catalog/tests/public-hygiene.test.ts") continue;
       const dot = rel.lastIndexOf(".");
       const ext = dot >= 0 ? rel.slice(dot).toLowerCase() : "";
-      const isNamedText = ["justfile", "Dockerfile", "LICENSE", "NOTICE"].includes(rel);
+      const isNamedText = [
+        "justfile",
+        "Dockerfile",
+        "LICENSE",
+        "LICENSE-HARDWARE",
+        "NOTICE",
+      ].includes(rel);
       if (!TEXT_EXTENSIONS.has(ext) && !isNamedText) continue;
-      const content = readFileSync(join(repoRoot, rel), "utf8");
+      const fullPath = join(repoRoot, rel);
+      if (!existsSync(fullPath)) continue;
+      const content = readFileSync(fullPath, "utf8");
       for (const { label, re } of FORBIDDEN_PATTERNS) {
         if (re.test(content)) hits.push(`${rel}: matched ${label}`);
       }
@@ -63,5 +71,7 @@ describe("public repository hygiene", () => {
       expect(manifest.qualification.status).toBe("unqualified");
       expect(manifest.qualification.orderableParameterDomain).toEqual({});
     }
+    const hwLicense = readFileSync(join(repoRoot, "LICENSE-HARDWARE"), "utf8");
+    expect(hwLicense).toContain("CERN Open Hardware Licence Version 2 - Permissive");
   });
 });

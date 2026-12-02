@@ -43,7 +43,7 @@ Edits:
   --width-mm <n>  --depth-mm <n>  --well-height-mm <n>  --running-gap-mm <n>
   --ledge-front-mm <n>  --cable-openings none|pair-60  --support-variant <name>
   --frame-top-mm <n|unknown>  --measured-thickness-mm <n|unknown>
-  --set <parameter>=<json>   any template parameter, e.g. --set width=1500
+  --cutter-diameter-mm <n>  --set <parameter>=<json>   any template parameter, e.g. --set width=900
 
 Options:
   --json                 machine-readable output
@@ -67,6 +67,7 @@ const options = {
   "support-variant": { type: "string" },
   "frame-top-mm": { type: "string" },
   "measured-thickness-mm": { type: "string" },
+  "cutter-diameter-mm": { type: "string" },
   set: { type: "string", multiple: true },
   client: { type: "string" },
   name: { type: "string" },
@@ -104,6 +105,7 @@ function changesFrom(values: Values): SpecChanges {
     ["well-height-mm", "wellHeight"],
     ["running-gap-mm", "runningGap"],
     ["ledge-front-mm", "ledgeFrontFromBack"],
+    ["cutter-diameter-mm", "cutterDiameterMm"],
   ];
   for (const [flag, name] of numeric) {
     const raw = values[flag];

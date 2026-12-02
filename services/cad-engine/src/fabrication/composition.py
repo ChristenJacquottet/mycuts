@@ -11,7 +11,7 @@ from fabrication.protocol.request import Diagnostic
 
 Axis = Literal["x", "y", "z"]
 EdgeSide = Literal["top", "bottom", "left", "right"]
-SupportMode = Literal["reference-frame-unknown", "self-supporting", "standing-frame-preset"]
+SupportMode = Literal["reference-frame-unknown", "self-supporting"]
 
 
 @dataclass(frozen=True)

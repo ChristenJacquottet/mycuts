@@ -1,5 +1,6 @@
 """Geometric, machining, fit, assembly, structural, and support checks for a composed design."""
 
+from collections.abc import Sequence
 from itertools import combinations
 from typing import Any
 
@@ -8,8 +9,8 @@ from build123d import Solid
 from fabrication.composition import Composition, PartDefinition
 from fabrication.joints import (
     BraceJoint,
+    Derived,
     TabAndSlotJoint,
-    ThreadedInsertJoint,
     requires_customer_drilling,
 )
 from fabrication.validation import check
@@ -196,7 +197,6 @@ def fit_checks(
 
     has_braces = any(isinstance(j, BraceJoint) for j in comp.joints)
     tab_joints = [j for j in comp.joints if isinstance(j, TabAndSlotJoint)]
-    insert_joints = [j for j in comp.joints if isinstance(j, ThreadedInsertJoint)]
 
     if has_braces:
         bracket = hardware.get("bracket.corner.38mm", {}).get("specification", {})
@@ -237,40 +237,13 @@ def fit_checks(
                 "review_required",
                 "warning",
                 "joint",
-                f"CNC tab-and-slot joinery uses {min_clear:g} mm per-side clearance with dogbone corner relief. Cut a scrap fit coupon against your measured plywood and cutter diameter before running full sheets.",
+                f"CNC tab-and-slot joinery uses {min_clear:g} mm per-side clearance with dogbone corner relief. Cut the included 2-piece fit test coupon against your measured plywood and router bit before cutting the full sheet.",
                 affected=[j.joint_id for j in tab_joints],
                 observed=round(min_clear, 3),
                 expected="verified slip/mallet fit on a physical test coupon",
                 gates=["manufacturing"],
             )
         )
-
-    if insert_joints:
-        blind_depths = [
-            (j.joint_id, j.hole_depth_mm)
-            for j in insert_joints
-            if not j.through and j.hole_depth_mm is not None
-        ]
-        if blind_depths:
-            max_depth = max(d for _, d in blind_depths)
-            remaining = thickness - max_depth
-            safe = remaining >= 4.0
-            out.append(
-                check(
-                    "fit.threaded-insert-depth",
-                    "fit",
-                    "pass" if safe else "fail",
-                    "info" if safe else "error",
-                    "joint",
-                    f"Blind M6 insert bore ({max_depth:g} mm) leaves {remaining:g} mm of solid material in {thickness:g} mm stock."
-                    if safe
-                    else f"Blind M6 insert bore ({max_depth:g} mm) leaves only {remaining:g} mm in {thickness:g} mm stock (minimum 4 mm wall required).",
-                    affected=[jid for jid, _ in blind_depths],
-                    observed=round(remaining, 3),
-                    expected="at least 4.0 mm remaining wall beneath blind insert bores",
-                    gates=[] if safe else ["manufacturing", "order"],
-                )
-            )
     return out
 
 
@@ -293,29 +266,12 @@ def support_checks(spec: dict[str, Any], comp: Composition) -> list[dict[str, An
                 "pass" if height is not None else "unknown",
                 "info",
                 "configuration",
-                f"Resolved top surface height is {height:g} mm from floor/base to top face."
+                f"Resolved top surface height is {height:g} mm from base to top face."
                 if height is not None
                 else "Top surface height is unresolved.",
                 observed=height,
                 expected="explicit resolved surface height in mm",
             ),
-        ]
-
-    if comp.support_mode == "standing-frame-preset":
-        preset = spec["parameters"].get("framePreset", "custom")
-        return [
-            check(
-                "support.frame-preset",
-                "assembly",
-                "review_required",
-                "warning",
-                "configuration",
-                f"Underside M6 threaded-insert pattern follows the '{preset}' standing-desk frame preset. Measure your physical frame brackets to confirm hole spacing before cutting.",
-                affected=["parameters.framePreset"],
-                observed=preset,
-                expected="mounting pattern verified against physical standing-desk frame",
-                gates=["manufacturing", "order"],
-            )
         ]
 
     frame = spec["parameters"]["frame"]
@@ -353,9 +309,37 @@ def support_checks(spec: dict[str, Any], comp: Composition) -> list[dict[str, An
 
 
 def assembly_checks(
-    comp: Composition, plan_issues: list[str], reconcile_issues: list[str]
+    comp: Composition,
+    derived_joints: Sequence[Derived],
+    operations: list[dict[str, Any]],
+    plan_issues: list[str],
+    reconcile_issues: list[str],
 ) -> list[dict[str, Any]]:
     needs_drilling = requires_customer_drilling(comp.joints)
+    part_ids = {p.part_id for p in comp.parts}
+    op_ids = {op["operationId"] for op in operations}
+    unmachined_joints: list[str] = []
+    machined_joint_op_count = 0
+
+    for d in derived_joints:
+        jid = d.record["jointId"]
+        if not d.operations:
+            unmachined_joints.append(jid)
+            continue
+        for op in d.operations:
+            if op["partId"] not in part_ids or op["operationId"] not in op_ids:
+                unmachined_joints.append(jid)
+                break
+        machined_joint_op_count += len(d.operations)
+
+    # Single-part templates with no inter-part joints must still carry CNC mounting bores
+    standalone_drills = sum(1 for op in operations if op["type"] == "drill")
+    all_factory_machined = (
+        not needs_drilling
+        and not unmachined_joints
+        and (machined_joint_op_count > 0 if derived_joints else standalone_drills > 0)
+    )
+
     return [
         check(
             "assembly.dependency-graph",
@@ -382,14 +366,20 @@ def assembly_checks(
         check(
             "assembly.no-customer-drilling",
             "assembly",
-            "fail" if needs_drilling else "pass",
-            "blocker" if needs_drilling else "info",
+            "pass" if all_factory_machined else "fail",
+            "info" if all_factory_machined else "blocker",
             "joint",
-            "The ported joint marks and drills brace holes at assembly. SPEC §13.3 forbids a paid kit customer from drilling; a kit needs factory-installed fittings, which is a design change to the joint module."
-            if needs_drilling
-            else "All joinery slots, dogbone reliefs, and insert pilot bores are CNC-machined during fabrication; no customer drilling is required at assembly (SPEC §13.3).",
-            expected="no cutting, drilling, or sanding by the customer",
-            gates=["order"] if needs_drilling else [],
+            (
+                f"All joinery slots, dogbone reliefs, and mounting bores ({machined_joint_op_count} joint ops, {standalone_drills} CNC bores) are explicitly derived and CNC-machined; no customer drilling is required at assembly (SPEC §13.3)."
+                if all_factory_machined
+                else "The ported joint marks and drills brace holes at assembly. SPEC §13.3 forbids a paid kit customer from drilling; a kit needs factory-installed fittings, which is a design change to the joint module."
+                if needs_drilling
+                else f"Joints without derived CNC machining operations: {', '.join(unmachined_joints) or 'none'}."
+            ),
+            affected=[] if all_factory_machined else unmachined_joints,
+            observed=machined_joint_op_count if derived_joints else standalone_drills,
+            expected="every joint derives explicit CNC-machined operations with no customer drilling",
+            gates=[] if all_factory_machined else ["order"],
         ),
     ]
 

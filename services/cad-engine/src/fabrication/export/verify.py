@@ -1,11 +1,13 @@
-"""Re-opens exported files with independent readers and checks units, scale, identities, and
-required content (SPEC §11.1 step 10, §22.1 Exports, §29.3 condition 3)."""
+"""Re-opens exported files with independent readers and checks units, scale, identities,
+exact feature coordinates/sizes in both STEP and DXF, tables, and drawings
+(SPEC §11.1 step 10, §22.1 Exports, §29.3 condition 3)."""
 
 import csv
 import io
 import json
 import math
 import struct
+import xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, cast
@@ -13,7 +15,7 @@ from typing import Any, cast
 import ezdxf
 import numpy as np
 import trimesh
-from build123d import import_step
+from build123d import Box, Pos, import_step
 
 from fabrication.export.manifest_verify import verify_manifest  # noqa: F401
 from fabrication.export.settings import GLTF_ROOT, OUTLINE_LAYER
@@ -22,6 +24,8 @@ from fabrication.validation import check
 LENGTH_TOLERANCE_MM = 1e-3
 VOLUME_RELATIVE_TOLERANCE = 1e-6
 GLB_TOLERANCE_M = 2e-3
+LOOP_MATCH_TOLERANCE_MM = 0.35
+_DOGBONE_OFFSET_FACTOR = 0.68
 ROOT_ROTATION = (-math.sqrt(0.5), 0.0, 0.0, math.sqrt(0.5))  # Rx(-90 deg), x y z w
 
 
@@ -59,51 +63,75 @@ def _edge_endpoints_and_extents(
 
 def _verify_closed_loops(
     entities: list[Any], layer: str
-) -> tuple[list[str], int, tuple[float, float, float, float] | None]:
-    """Verifies entities on `layer` are strictly LINE/ARC >= 0.01 mm forming closed loops."""
+) -> tuple[list[str], list[tuple[float, float, float, float]]]:
+    """Verifies entities on `layer` are strictly LINE/ARC >= 0.01 mm forming closed loops, and
+    returns each individual loop's bounding box (min_x, min_y, max_x, max_y)."""
     problems: list[str] = []
     if not entities:
-        return [f"{layer} has no entities"], 0, None
+        return [f"{layer} has no entities"], []
     if any(e.dxftype() not in ("LINE", "ARC") for e in entities):
         problems.append(f"{layer} contains entities other than LINE and ARC")
-        return problems, 0, None
+        return problems, []
 
-    adj: dict[tuple[float, float], list[tuple[float, float]]] = defaultdict(list)
-    all_pts: list[tuple[float, float]] = []
+    adj: dict[tuple[float, float], list[tuple[tuple[float, float], list[tuple[float, float]]]]] = (
+        defaultdict(list)
+    )
     for entity in entities:
         p0, p1, length, pts = _edge_endpoints_and_extents(entity)
         if length < 0.01:
             problems.append(f"{layer} contains segments shorter than 0.01 mm")
         k0 = (round(p0[0], 3), round(p0[1], 3))
         k1 = (round(p1[0], 3), round(p1[1], 3))
-        adj[k0].append(k1)
-        adj[k1].append(k0)
-        all_pts.extend(pts)
+        adj[k0].append((k1, pts))
+        adj[k1].append((k0, pts))
 
     if any(len(neighbors) != 2 for neighbors in adj.values()):
         problems.append(f"{layer} is not composed of closed contours")
-        return problems, 0, None
+        return problems, []
 
     visited: set[tuple[float, float]] = set()
-    loops = 0
-    for node in adj:
+    loop_boxes: list[tuple[float, float, float, float]] = []
+    for node in sorted(adj):
         if node in visited:
             continue
-        loops += 1
+        pts_in_loop: list[tuple[float, float]] = []
         stack = [node]
         while stack:
             curr = stack.pop()
             if curr in visited:
                 continue
             visited.add(curr)
-            stack.extend(adj[curr])
+            for nxt, e_pts in adj[curr]:
+                pts_in_loop.extend(e_pts)
+                if nxt not in visited:
+                    stack.append(nxt)
+        xs = [p[0] for p in pts_in_loop]
+        ys = [p[1] for p in pts_in_loop]
+        loop_boxes.append((min(xs), min(ys), max(xs), max(ys)))
 
-    xs = [p[0] for p in all_pts]
-    ys = [p[1] for p in all_pts]
-    return problems, loops, (min(xs), min(ys), max(xs), max(ys))
+    return problems, loop_boxes
 
 
-def verify_step(package: Path, part: dict[str, Any]) -> list[str]:
+def _expected_inside_box(op: dict[str, Any]) -> tuple[float, float, float, float] | None:
+    """Computes expected (cx, cy, span_x, span_y) for an internal slot/cutout/pocket operation."""
+    center = op.get("centerMm")
+    size = op.get("sizeMm")
+    if not center or not size:
+        return None
+    cx, cy = float(center[0]), float(center[1])
+    length, width = float(size[0]), float(size[1])
+    db = op.get("dogboneDiameterMm")
+    if db and float(db) > 0:
+        r = float(db) / 2.0
+        offset = min(_DOGBONE_OFFSET_FACTOR * r, length * 0.35, width * 0.35)
+        protrusion = max(0.0, r - offset)
+        return cx, cy, length + 2.0 * protrusion, width + 2.0 * protrusion
+    return cx, cy, length, width
+
+
+def verify_step(
+    package: Path, part: dict[str, Any], operations: list[dict[str, Any]] | None = None
+) -> list[str]:
     path = package / part["files"]["step"]
     problems = []
     text = path.read_text(encoding="utf-8", errors="replace")
@@ -121,6 +149,38 @@ def verify_step(package: Path, part: dict[str, Any]) -> list[str]:
     got = (box.min.X, box.min.Y, box.min.Z, box.max.X, box.max.Y, box.max.Z)
     if not all(_close(a, b, 1e-2) for a, b in zip(got, expected["boundingBoxMm"], strict=True)):
         problems.append(f"re-imported bounding box {got} != {expected['boundingBoxMm']}")
+
+    # Independently probe the re-imported 3D STEP solid at every declared hole/slot/pocket center
+    # to prove the feature was genuinely cut from the B-rep solid at the declared coordinates & depth.
+    if operations is not None:
+        thickness = float(part["nominalSizeMm"]["thickness"])
+        part_ops = [
+            op
+            for op in operations
+            if op["partId"] == part["partId"]
+            and op["type"] in ("drill", "profile-inside", "pocket")
+            and op.get("centerMm") is not None
+        ]
+        for op in part_ops:
+            cx, cy = float(op["centerMm"][0]), float(op["centerMm"][1])
+            if op["through"]:
+                z_probe = thickness / 2.0
+            else:
+                depth = float(op["depthMm"] or 0.0)
+                z_probe = thickness - depth / 2.0 if op["face"] == "A" else depth / 2.0
+            probe = Pos(cx, cy, z_probe) * Box(0.8, 0.8, 0.8)
+            overlap = shape.intersect(probe)
+            vol = (
+                float(sum(s.volume for s in overlap))
+                if isinstance(overlap, list)
+                else float(overlap.volume)
+                if overlap
+                else 0.0
+            )
+            if vol > 1e-3:
+                problems.append(
+                    f"STEP solid still contains material at {op['operationId']} center ({cx:g}, {cy:g}, z={z_probe:g})"
+                )
     return problems
 
 
@@ -148,14 +208,14 @@ def verify_dxf(
         problems.append(f"entities on undeclared layers {stray}")
 
     outline = [e for e in msp if e.dxf.layer == OUTLINE_LAYER]
-    loop_problems, loops, extents = _verify_closed_loops(outline, OUTLINE_LAYER)
+    loop_problems, outer_boxes = _verify_closed_loops(outline, OUTLINE_LAYER)
     problems.extend(loop_problems)
     if not loop_problems:
-        if loops != 1 or extents is None:
-            problems.append(f"outline has {loops} contours, expected 1")
+        if len(outer_boxes) != 1:
+            problems.append(f"outline has {len(outer_boxes)} contours, expected 1")
         else:
             size = part["nominalSizeMm"]
-            min_x, min_y, max_x, max_y = extents
+            min_x, min_y, max_x, max_y = outer_boxes[0]
             if not (
                 _close(min_x, 0, 1e-2)
                 and _close(min_y, 0, 1e-2)
@@ -166,16 +226,50 @@ def verify_dxf(
                     f"outline extents {min_x},{min_y}..{max_x},{max_y} != 0,0..{size['length']},{size['width']}"
                 )
 
-    # Verify internal slot / cutout / pocket closed contours per layer
-    inside_by_layer: dict[str, int] = defaultdict(int)
+    # Reconcile every internal slot / cutout / pocket loop's ACTUAL center & bounding extents
+    # against the declared operation list (catches moved, resized, or missing slots!).
+    inside_by_layer: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for op in inside_ops:
-        inside_by_layer[op["dxfLayer"]] += 1
-    for layer, expected_count in sorted(inside_by_layer.items()):
+        inside_by_layer[op["dxfLayer"]].append(op)
+    for layer, layer_ops in sorted(inside_by_layer.items()):
         ents = [e for e in msp if e.dxf.layer == layer]
-        p_err, found_loops, _ = _verify_closed_loops(ents, layer)
+        p_err, found_boxes = _verify_closed_loops(ents, layer)
         problems.extend(p_err)
-        if not p_err and found_loops != expected_count:
-            problems.append(f"{layer} has {found_loops} closed loops, expected {expected_count}")
+        if p_err:
+            continue
+        if len(found_boxes) != len(layer_ops):
+            problems.append(
+                f"{layer} has {len(found_boxes)} closed loops, expected {len(layer_ops)}"
+            )
+            continue
+        actual_loops = sorted(
+            ((bx0 + bx1) / 2.0, (by0 + by1) / 2.0, bx1 - bx0, by1 - by0)
+            for bx0, by0, bx1, by1 in found_boxes
+        )
+        expected_loops = [
+            box for box in (_expected_inside_box(op) for op in layer_ops) if box is not None
+        ]
+        if len(expected_loops) == len(layer_ops):
+            # Greedy nearest-neighbor 1-to-1 matching within tight coordinate & extent tolerance
+            remaining = list(actual_loops)
+            for exp_cx, exp_cy, exp_sx, exp_sy in sorted(expected_loops):
+                matched_idx: int | None = None
+                for idx, (acx, acy, asx, asy) in enumerate(remaining):
+                    if (
+                        abs(acx - exp_cx) <= LOOP_MATCH_TOLERANCE_MM
+                        and abs(acy - exp_cy) <= LOOP_MATCH_TOLERANCE_MM
+                        and abs(asx - exp_sx) <= LOOP_MATCH_TOLERANCE_MM
+                        and abs(asy - exp_sy) <= LOOP_MATCH_TOLERANCE_MM
+                    ):
+                        matched_idx = idx
+                        break
+                if matched_idx is None:
+                    problems.append(
+                        f"{layer} missing/mismatched loop near ({exp_cx:.2f}, {exp_cy:.2f}) "
+                        f"expected size {exp_sx:.2f}x{exp_sy:.2f} mm"
+                    )
+                else:
+                    remaining.pop(matched_idx)
 
     circles = sorted(
         (
@@ -343,19 +437,90 @@ def verify_tables(package: Path, resolved: dict[str, Any]) -> list[str]:
     return problems
 
 
+def verify_drawings(package: Path, resolved: dict[str, Any]) -> list[str]:
+    """Verifies per-part SVGs, Shaper Origin SVGs, and sheet-estimate.svg. Backward-compatible
+    with legacy 0.1.0 packages that predate generated drawings."""
+    problems: list[str] = []
+    conv_version = (
+        resolved.get("provenance", {})
+        .get("exportSettings", {})
+        .get("dxfConvention", {})
+        .get("version", "0.2.0")
+    )
+    sheet_parts = [p for p in resolved["parts"] if p["process"] == "sheet-cnc"]
+    for part in sheet_parts:
+        size = part["nominalSizeMm"]
+        svg_rel = part["files"].get("svg")
+        if svg_rel:
+            svg_path = package / svg_rel
+            if not svg_path.is_file():
+                problems.append(f"{svg_rel} is missing")
+            else:
+                try:
+                    root = ET.fromstring(svg_path.read_text(encoding="utf-8"))
+                    if not root.tag.endswith("svg") or not root.attrib.get("viewBox"):
+                        problems.append(f"{svg_rel} is not a valid SVG with viewBox")
+                except ET.ParseError as exc:
+                    problems.append(f"{svg_rel} XML parse error: {exc}")
+        elif conv_version != "0.1.0":
+            problems.append(f"{part['partId']} is missing files.svg declaration")
+
+        shaper_rel = part["files"].get("shaperSvg")
+        if shaper_rel:
+            shaper_path = package / shaper_rel
+            if not shaper_path.is_file():
+                problems.append(f"{shaper_rel} is missing")
+            else:
+                try:
+                    root = ET.fromstring(shaper_path.read_text(encoding="utf-8"))
+                    want_w = f"{size['length']:g}mm"
+                    want_h = f"{size['width']:g}mm"
+                    if root.attrib.get("width") != want_w or root.attrib.get("height") != want_h:
+                        problems.append(
+                            f"{shaper_rel} size {root.attrib.get('width')}x{root.attrib.get('height')} != {want_w}x{want_h}"
+                        )
+                except ET.ParseError as exc:
+                    problems.append(f"{shaper_rel} XML parse error: {exc}")
+        elif conv_version != "0.1.0":
+            problems.append(f"{part['partId']} is missing files.shaperSvg declaration")
+
+    nest_path = package / "drawings" / "sheet-estimate.svg"
+    if sheet_parts and (conv_version != "0.1.0" or nest_path.exists()):
+        if not nest_path.is_file():
+            problems.append("drawings/sheet-estimate.svg is missing")
+        else:
+            text = nest_path.read_text(encoding="utf-8")
+            try:
+                root = ET.fromstring(text)
+                if not root.tag.endswith("svg") or not root.attrib.get("viewBox"):
+                    problems.append("drawings/sheet-estimate.svg is not a valid SVG")
+            except ET.ParseError as exc:
+                problems.append(f"drawings/sheet-estimate.svg XML parse error: {exc}")
+            if "Nesting estimate only" not in text:
+                problems.append("drawings/sheet-estimate.svg is missing the ADR-008 disclaimer")
+            for part in sheet_parts:
+                for inst in part["instances"]:
+                    if inst["instanceId"] not in text:
+                        problems.append(
+                            f"drawings/sheet-estimate.svg does not include instance {inst['instanceId']}"
+                        )
+    return problems
+
+
 def verify_package(package: Path, resolved: dict[str, Any]) -> list[dict[str, Any]]:
     """Export checks for a package on disk. Every file is read back from disk."""
     identity = resolved["identity"]
     step_problems: dict[str, list[str]] = {}
     dxf_problems: dict[str, list[str]] = {}
     for part in resolved["parts"]:
-        step_problems[part["partId"]] = verify_step(package, part)
+        step_problems[part["partId"]] = verify_step(package, part, resolved["operations"])
         if part["files"]["dxf"]:
             dxf_problems[part["partId"]] = verify_dxf(
                 package, part, resolved["operations"], identity
             )
     glb_problems = verify_glb(package, resolved)
     table_problems = verify_tables(package, resolved)
+    drawing_problems = verify_drawings(package, resolved)
 
     def result(
         check_id: str, problems: dict[str, list[str]] | list[str], what: str, scope: str
@@ -388,6 +553,12 @@ def verify_package(package: Path, resolved: dict[str, Any]) -> list[dict[str, An
             "export.tables-reconcile",
             table_problems,
             "bom.csv, hardware.csv, and the assembly plan were",
+            "artifact",
+        ),
+        result(
+            "export.drawings-roundtrip",
+            drawing_problems,
+            "Dimensioned part SVGs, Shaper Origin SVGs, and sheet-estimate.svg were",
             "artifact",
         ),
     ]

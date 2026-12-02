@@ -62,3 +62,4 @@ The observation that would make this decision wrong.
 | [018](ADR-018-ported-joint-strategy.md) | Ported joint strategy: butt joints with face-mounted corner braces | Accepted for software; not reviewed |
 | [019](ADR-019-static-carcass-part-set.md) | Static carcass part set and the meaning of depth | Accepted |
 | [020](ADR-020-identity-and-local-storage.md) | Build identity, canonical serialization, and local project storage | Accepted |
+| [021](ADR-021-tab-and-slot-dogbone-joint.md) | CNC tab-and-slot joinery with dogbone corner relief | Accepted for software; physical fit coupon pending |

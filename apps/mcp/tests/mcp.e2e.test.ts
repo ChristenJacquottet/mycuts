@@ -188,13 +188,8 @@ describe("stdio MCP workflow", () => {
       completeness: "incomplete-development-package",
       geometryVerified: true,
     });
-    expect(verified.body.checks.map((c: any) => c.status)).toEqual([
-      "pass",
-      "pass",
-      "pass",
-      "pass",
-      "pass",
-    ]);
+    expect(verified.body.checks.length).toBeGreaterThanOrEqual(6);
+    expect(verified.body.checks.every((c: any) => c.status === "pass")).toBe(true);
 
     // Corruption check via MCP: byte tamper caught by manifest hash, and re-hashed semantic
     // tamper still caught by independent CAD round-trip verification.

@@ -1,5 +1,6 @@
 """riser.monitor.v1: compact single-sheet slotted CNC plywood monitor riser / desk shelf with
-dogbone tab-and-slot joinery, optional center divider, and optional rear cable notch.
+dogbone tab-and-slot joinery, optional center divider, optional rear cable notch, and an included
+2-piece CNC fit test coupon (ADR-021).
 """
 
 from typing import Any, Literal
@@ -14,7 +15,7 @@ from fabrication.composition import (
     Slot,
     Tab,
 )
-from fabrication.joints import JointSpec, TabAndSlotJoint
+from fabrication.joints import JointSpec, MachinedSlotSpec, TabAndSlotJoint
 from fabrication.protocol.request import Catalog, Diagnostic
 
 TEMPLATE_ID = "riser.monitor.v1"
@@ -22,6 +23,10 @@ VERSION = "0.1.0"
 
 BACK_RAIL_Y = 32.0
 NOTCH_DEPTH = 24.0
+COUPON_GAP_X = 60.0
+COUPON_SLOT_LENGTH = 110.0
+COUPON_WIDTH = 64.0
+COUPON_TAB_BODY_HEIGHT = 42.0
 
 
 def _unsupported(message: str, field: str) -> Diagnostic:
@@ -41,7 +46,8 @@ def resolve(spec: dict[str, Any], catalog: Catalog) -> Resolution:
     corner_radius = float(p["cornerRadius"])
     center_divider = bool(p["centerDivider"])
     rear_notch = bool(p["rearCableNotch"])
-    cutter = float(p["cutterDiameter"])
+    include_coupon = bool(p["includeFitCoupon"])
+    cutter = float(p["cutterDiameterMm"])
 
     leg_inset_x = max(45.0, round(width * 0.08, 1))
     x_leg_left = leg_inset_x
@@ -58,10 +64,11 @@ def resolve(spec: dict[str, Any], catalog: Catalog) -> Resolution:
     def put(name: str, value: Any, unit: str | None, basis: str, note: str) -> None:
         out[name] = {"value": value, "unit": unit, "basis": basis, "note": note}
 
-    for name in ("width", "depth", "height", "cornerRadius", "cutterDiameter", "jointClearance"):
+    for name in ("width", "depth", "height", "cornerRadius", "cutterDiameterMm", "jointClearance"):
         put(name, p[name], "mm", "specified", "From the design spec.")
     put("centerDivider", center_divider, None, "specified", "From the design spec.")
     put("rearCableNotch", rear_notch, None, "specified", "From the design spec.")
+    put("includeFitCoupon", include_coupon, None, "specified", "From the design spec.")
     put(
         "sheetThickness",
         ply,
@@ -69,7 +76,7 @@ def resolve(spec: dict[str, Any], catalog: Catalog) -> Resolution:
         "measured" if measured is not None else "nominal",
         "Measured stock thickness from the design spec."
         if measured is not None
-        else "Nominal thickness; rebuild with --measured-thickness-mm after measuring real sheet stock.",
+        else "Nominal thickness; measure stock with calipers and rebuild with --measured-thickness-mm.",
     )
     put("workSurfaceHeight", height, "mm", "derived", "Desk surface to top face of monitor deck.")
     put("clearUnderHeight", clear_under, "mm", "derived", "Clear storage height beneath the deck.")
@@ -117,7 +124,7 @@ def resolve(spec: dict[str, Any], catalog: Catalog) -> Resolution:
         diagnostics.append(
             _unsupported(
                 f"Cutter diameter {cutter:g} mm is too large for {ply:g} mm sheet slots.",
-                "parameters.cutterDiameter",
+                "parameters.cutterDiameterMm",
             )
         )
 
@@ -133,7 +140,8 @@ def compose(spec: dict[str, Any], _catalog: Catalog, resolution: Resolution) -> 
     corner_radius = float(v["cornerRadius"])
     center_divider = bool(v["centerDivider"])
     rear_notch = bool(v["rearCableNotch"])
-    cutter = float(v["cutterDiameter"])
+    include_coupon = bool(v["includeFitCoupon"])
+    cutter = float(v["cutterDiameterMm"])
     clearance = float(v["jointClearance"])
 
     leg_inset_x = float(v["legInsetX"])
@@ -253,7 +261,7 @@ def compose(spec: dict[str, Any], _catalog: Catalog, resolution: Resolution) -> 
         ),
     )
 
-    # Back rail (x-y vertical orientation: local y=0 is top, y=rail_h is bottom; centered symmetric)
+    # Back rail
     rail_len = span + 2.0 * ply
     rail_tabs = (
         Tab("tab-left", "left", rail_h / 2.0, rail_tab_w, ply, dogbone_diameter_mm=cutter),
@@ -325,6 +333,25 @@ def compose(spec: dict[str, Any], _catalog: Catalog, resolution: Resolution) -> 
         ),
     ]
 
+    def _slot_specs(
+        part_id: str, slots: list[Slot] | tuple[Slot, ...], joint_id: str
+    ) -> tuple[MachinedSlotSpec, ...]:
+        return tuple(
+            MachinedSlotSpec(
+                part_id=part_id,
+                feature_id=s.feature_id,
+                center_mm=s.center_mm,
+                length_mm=s.length_mm,
+                width_mm=s.width_mm,
+                dogbone_diameter_mm=s.dogbone_diameter_mm,
+                through=s.through,
+                depth_mm=s.depth_mm,
+                face=s.face,
+            )
+            for s in slots
+            if s.source_id == joint_id
+        )
+
     joints: list[JointSpec] = [
         TabAndSlotJoint(
             "joint.back-rail-legs",
@@ -336,6 +363,7 @@ def compose(spec: dict[str, Any], _catalog: Catalog, resolution: Resolution) -> 
             tab_depth_mm=ply,
             clearance_mm=clearance,
             cutter_diameter_mm=cutter,
+            slot_specs=_slot_specs("side-leg", leg_slots, "joint.back-rail-legs"),
         ),
         TabAndSlotJoint(
             "joint.leg-left-deck",
@@ -347,6 +375,7 @@ def compose(spec: dict[str, Any], _catalog: Catalog, resolution: Resolution) -> 
             tab_depth_mm=ply,
             clearance_mm=clearance,
             cutter_diameter_mm=cutter,
+            slot_specs=_slot_specs("top-deck", deck_slots, "joint.leg-left-deck"),
         ),
         TabAndSlotJoint(
             "joint.leg-right-deck",
@@ -358,6 +387,7 @@ def compose(spec: dict[str, Any], _catalog: Catalog, resolution: Resolution) -> 
             tab_depth_mm=ply,
             clearance_mm=clearance,
             cutter_diameter_mm=cutter,
+            slot_specs=_slot_specs("top-deck", deck_slots, "joint.leg-right-deck"),
         ),
     ]
 
@@ -409,6 +439,7 @@ def compose(spec: dict[str, Any], _catalog: Catalog, resolution: Resolution) -> 
                     tab_depth_mm=ply,
                     clearance_mm=clearance,
                     cutter_diameter_mm=cutter,
+                    slot_specs=_slot_specs("back-rail", rail_slots, "joint.divider-rail"),
                 ),
                 TabAndSlotJoint(
                     "joint.divider-deck",
@@ -420,9 +451,109 @@ def compose(spec: dict[str, Any], _catalog: Catalog, resolution: Resolution) -> 
                     tab_depth_mm=ply,
                     clearance_mm=clearance,
                     cutter_diameter_mm=cutter,
+                    slot_specs=_slot_specs("top-deck", deck_slots, "joint.divider-deck"),
                 ),
             ]
         )
+
+    steps: list[AuthoredStep] = []
+    base_prereq: tuple[str, ...] = ()
+
+    if include_coupon:
+        coupon_x0 = width + COUPON_GAP_X
+        coupon_y0 = 20.0
+        coupon_slot = Slot(
+            "slot-coupon-test",
+            (COUPON_SLOT_LENGTH / 2.0, COUPON_WIDTH / 2.0),
+            slot_thick,
+            leg_tab_w + 2.0 * clearance,
+            dogbone_diameter_mm=cutter,
+            source_id="joint.fit-coupon-test",
+        )
+        coupon_tab = Tab(
+            "tab-coupon-test",
+            "top",
+            COUPON_WIDTH / 2.0,
+            leg_tab_w,
+            ply,
+            dogbone_diameter_mm=cutter,
+        )
+        parts.extend(
+            [
+                PartDefinition(
+                    "fit-coupon-slot",
+                    "CNC fit test coupon (mortise)",
+                    "2-piece scrap test block verifying dogbone slot fit before cutting full parts",
+                    "sheet-cnc",
+                    sheet_ref,
+                    COUPON_SLOT_LENGTH,
+                    COUPON_WIDTH,
+                    ply,
+                    basis,
+                    None,
+                    (
+                        Instance(
+                            "fit-coupon-slot",
+                            "x",
+                            "z",
+                            (coupon_x0, coupon_y0, COUPON_TAB_BODY_HEIGHT),
+                        ),
+                    ),
+                    slots=(coupon_slot,),
+                    corner_radius_mm=6.0,
+                ),
+                PartDefinition(
+                    "fit-coupon-tab",
+                    "CNC fit test coupon (tenon)",
+                    "Matching dogbone tenon coupon verifying slip/mallet fit on your actual stock",
+                    "sheet-cnc",
+                    sheet_ref,
+                    COUPON_WIDTH,
+                    COUPON_TAB_BODY_HEIGHT + ply,
+                    ply,
+                    basis,
+                    None,
+                    (
+                        Instance(
+                            "fit-coupon-tab",
+                            "y",
+                            "x",
+                            (coupon_x0 + COUPON_SLOT_LENGTH / 2.0 - ply / 2.0, coupon_y0, 0.0),
+                        ),
+                    ),
+                    tabs=(coupon_tab,),
+                ),
+            ]
+        )
+        joints.append(
+            TabAndSlotJoint(
+                "joint.fit-coupon-test",
+                ("fit-coupon-tab", "fit-coupon-slot"),
+                mating="Scrap fit test tenon seats into the matching dogbone mortise block using the exact riser clearance and cutter radius.",
+                action="Cut both fit coupon pieces from scrap stock first and test the dry mallet fit before cutting the riser parts.",
+                tab_count=1,
+                tab_width_mm=leg_tab_w,
+                tab_depth_mm=ply,
+                clearance_mm=clearance,
+                cutter_diameter_mm=cutter,
+                slot_specs=_slot_specs("fit-coupon-slot", (coupon_slot,), "joint.fit-coupon-test"),
+                note="Included 2-piece CNC fit coupon (ADR-021).",
+            )
+        )
+        steps.append(
+            AuthoredStep(
+                "step.test-fit-coupon",
+                "Cut the 2-piece CNC fit test coupon (fit-coupon-slot + fit-coupon-tab) from scrap stock first and verify dry mallet fit before cutting the full riser.",
+                ("fit-coupon-tab", "fit-coupon-slot"),
+                ("joint.fit-coupon-test",),
+                ("calipers", "rubber mallet"),
+                "Test bench",
+                (),
+                "Tenon seats snugly into the dogbone slot with hand pressure or light mallet taps; if loose or binding, measure stock and rebuild with --measured-thickness-mm or --set jointClearance=...",
+                notes=("Do not cut the main riser panels until the fit coupon passes.",),
+            )
+        )
+        base_prereq = ("step.test-fit-coupon",)
 
     subframe_parts = (
         ("leg-left", "leg-right", "back-rail", "center-divider")
@@ -445,31 +576,33 @@ def compose(spec: dict[str, Any], _catalog: Catalog, resolution: Resolution) -> 
         else ("joint.leg-left-deck", "joint.leg-right-deck")
     )
 
-    steps = [
-        AuthoredStep(
-            "step.assemble-base",
-            "Interlock the back rail"
-            + (" and center divider" if center_divider else "")
-            + " between the left and right side legs.",
-            subframe_parts,
-            subframe_joints,
-            ("rubber mallet",),
-            "Legs upright on a flat desk surface",
-            (),
-            "All tenons sit flush with the outer leg faces and the base stands square without wobble.",
-            notes=("Pure tool-free dogbone joinery; optional wood glue after dry-fit check.",),
-        ),
-        AuthoredStep(
-            "step.seat-top-deck",
-            "Lower the top deck straight down onto all vertical tenons and tap flush.",
-            deck_parts,
-            deck_joints,
-            ("rubber mallet",),
-            "Riser upright",
-            ("step.assemble-base",),
-            "Every tenon sits flush with the top deck surface and all shoulders close tightly.",
-        ),
-    ]
+    steps.extend(
+        [
+            AuthoredStep(
+                "step.assemble-base",
+                "Interlock the back rail"
+                + (" and center divider" if center_divider else "")
+                + " between the left and right side legs.",
+                subframe_parts,
+                subframe_joints,
+                ("rubber mallet",),
+                "Legs upright on a flat desk surface",
+                base_prereq,
+                "All tenons sit flush with the outer leg faces and the base stands square without wobble.",
+                notes=("Pure tool-free dogbone joinery; optional wood glue after dry-fit check.",),
+            ),
+            AuthoredStep(
+                "step.seat-top-deck",
+                "Lower the top deck straight down onto all vertical tenons and tap flush.",
+                deck_parts,
+                deck_joints,
+                ("rubber mallet",),
+                "Riser upright",
+                ("step.assemble-base",),
+                "Every tenon sits flush with the top deck surface and all shoulders close tightly.",
+            ),
+        ]
+    )
 
     return Composition(
         resolution=resolution,

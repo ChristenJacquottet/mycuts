@@ -11,7 +11,7 @@ from typing import Any
 from fabrication.assembly.plan import compile_plan
 from fabrication.compiler.resolve import resolve_request
 from fabrication.composition import Composition, PartDefinition
-from fabrication.export import geometry_files, package, tables
+from fabrication.export import drawings, geometry_files, nesting, package, tables
 from fabrication.export.settings import (
     DXF_CONVENTION,
     EXPORT_SETTINGS,
@@ -57,6 +57,8 @@ def _operations(part: PartDefinition) -> list[dict[str, Any]]:
         }
     ]
     for slot in part.slots:
+        if slot.source_kind == "joint":
+            continue  # Joint-owned slots are emitted authoritatively by the joint module
         op_type = "profile-inside" if slot.through else "pocket"
         layer = (
             INSIDE_PROFILE_LAYER if slot.through else pocket_layer(slot.depth_mm or 0.0, slot.face)
@@ -96,6 +98,8 @@ def _operations(part: PartDefinition) -> list[dict[str, Any]]:
             }
         )
     for hole in part.holes:
+        if hole.source_kind == "joint":
+            continue  # Joint-owned bores are emitted authoritatively by the joint module
         ops.append(
             {
                 "operationId": f"{part.part_id}.{hole.feature_id}",
@@ -144,6 +148,10 @@ def _part_record(part: PartDefinition, solid: Any, catalog: Catalog) -> dict[str
         "files": {
             "step": f"parts/{part.part_id}.step",
             "dxf": f"parts/{part.part_id}.dxf" if part.process == "sheet-cnc" else None,
+            "svg": f"drawings/{part.part_id}.svg" if part.process == "sheet-cnc" else None,
+            "shaperSvg": f"drawings/shaper/{part.part_id}.svg"
+            if part.process == "sheet-cnc"
+            else None,
         },
         "massEstimate": {
             "kg": round(kg, 3) if kg is not None else None,
@@ -225,7 +233,7 @@ def compile_package(request: dict[str, Any], out_dir: Path) -> dict[str, Any]:
         + design.machining_checks(comp.parts, catalog.materials)
         + design.fit_checks(spec, comp, hardware_profiles)
         + design.support_checks(spec, comp)
-        + design.assembly_checks(comp, plan_issues, reconcile_issues)
+        + design.assembly_checks(comp, derived, operations, plan_issues, reconcile_issues)
         + design.qualification_checks()
     )
 
@@ -283,18 +291,58 @@ def compile_package(request: dict[str, Any], out_dir: Path) -> dict[str, Any]:
         "MYCUTS_QUALIFICATION": "unqualified",
     }
     (out_dir / "parts").mkdir()
+    (out_dir / "drawings" / "shaper").mkdir(parents=True)
     (out_dir / "preview").mkdir()
+    nest_items: list[nesting.NestItem] = []
+    sheet_stock: tuple[float, float] = (
+        nesting.DEFAULT_SHEET_LENGTH_MM,
+        nesting.DEFAULT_SHEET_WIDTH_MM,
+    )
     for record, part in zip(parts, comp.parts, strict=True):
         geometry_files.write_step(solids[part.part_id], out_dir / record["files"]["step"])
         if record["files"]["dxf"]:
+            dxf_out = out_dir / record["files"]["dxf"]
             part_ops = [op for op in operations if op["partId"] == part.part_id]
             geometry_files.write_dxf(
                 solids[part.part_id],
                 part_ops,
                 {**dxf_identity, "MYCUTS_PART_ID": part.part_id},
-                out_dir / record["files"]["dxf"],
+                dxf_out,
                 part=part,
             )
+            _write(
+                out_dir / record["files"]["svg"],
+                drawings.render_part_svg(record, operations, dxf_out),
+            )
+            _write(
+                out_dir / record["files"]["shaperSvg"],
+                drawings.render_shaper_origin_svg(record, operations, dxf_out),
+            )
+            stock = catalog.material(part.material["id"], part.material["version"])["stockSizeMm"]
+            if stock["length"] is not None and stock["width"] is not None:
+                sheet_stock = (float(stock["length"]), float(stock["width"]))
+            for inst in part.instances:
+                nest_items.append(
+                    nesting.NestItem(
+                        part_id=part.part_id,
+                        instance_id=inst.instance_id,
+                        name=part.name,
+                        length_mm=part.length_mm,
+                        width_mm=part.width_mm,
+                        grain=part.grain,
+                        dxf_path=dxf_out,
+                    )
+                )
+    if nest_items:
+        sheet_layout = nesting.nest_parts(
+            nest_items,
+            sheet_length_mm=sheet_stock[0],
+            sheet_width_mm=sheet_stock[1],
+        )
+        _write(
+            out_dir / "drawings" / "sheet-estimate.svg",
+            nesting.render_sheet_estimate_svg(sheet_layout, resolved, out_dir),
+        )
     geometry_files.write_glb(
         [instances[k] for k in sorted(instances)], out_dir / "preview" / "assembly.glb"
     )

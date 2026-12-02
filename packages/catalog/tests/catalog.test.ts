@@ -54,14 +54,9 @@ describe("reference catalog", () => {
     expect(() => catalog.template("desk.plywood.fixed.v1", "9.9.9")).toThrow(/does not exist/);
   });
 
-  it("validates and hash-pins all four catalog templates with no pricing fields", () => {
+  it("validates and hash-pins all catalog templates with no pricing fields", () => {
     const ids = catalog.templateIds();
-    expect(ids).toEqual([
-      "desk.plywood.fixed.v1",
-      "desk.plywood.flatpack.v1",
-      "desk.plywood.standing-top.v1",
-      "riser.monitor.v1",
-    ]);
+    expect(ids).toEqual(["desk.plywood.fixed.v1", "riser.monitor.v1"]);
     for (const id of ids) {
       const bundle = catalog.bundle(id, "0.1.0");
       expect(bundle.template.qualification.status).toBe("unqualified");
