@@ -178,7 +178,9 @@
           "required": ["step", "dxf"],
           "properties": {
             "step": { "type": "string" },
-            "dxf": { "type": ["string", "null"] }
+            "dxf": { "type": ["string", "null"] },
+            "svg": { "type": ["string", "null"] },
+            "shaperSvg": { "type": ["string", "null"] }
           }
         },
         "massEstimate": {
@@ -211,7 +213,7 @@
       "properties": {
         "operationId": { "$ref": "common.schema.json#/$defs/SemanticId" },
         "partId": { "$ref": "common.schema.json#/$defs/SemanticId" },
-        "type": { "type": "string", "enum": ["profile-cut", "drill"] },
+        "type": { "type": "string", "enum": ["profile-cut", "profile-inside", "pocket", "drill"] },
         "face": { "type": "string", "enum": ["A", "B"] },
         "through": { "type": "boolean" },
         "depthMm": {
@@ -226,6 +228,15 @@
             { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
             { "type": "null" }
           ]
+        },
+        "sizeMm": {
+          "oneOf": [
+            { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            { "type": "null" }
+          ]
+        },
+        "dogboneDiameterMm": {
+          "oneOf": [{ "$ref": "common.schema.json#/$defs/PositiveLengthMm" }, { "type": "null" }]
         },
         "dxfLayer": { "type": "string" },
         "tolerance": {
@@ -277,7 +288,7 @@
               "quantity": { "oneOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }] },
               "placement": {
                 "type": "string",
-                "enum": ["specified", "marked-at-assembly", "unknown"]
+                "enum": ["specified", "marked-at-assembly", "cnc-machined", "unknown"]
               },
               "positionsMm": {
                 "description": "Assembly-frame positions where the source specifies them.",
@@ -298,7 +309,10 @@
           "additionalProperties": false,
           "required": ["kind", "clearanceMm", "note"],
           "properties": {
-            "kind": { "type": "string", "enum": ["butt-contact", "running-gap"] },
+            "kind": {
+              "type": "string",
+              "enum": ["butt-contact", "running-gap", "tab-and-slot", "threaded-insert"]
+            },
             "clearanceMm": { "$ref": "common.schema.json#/$defs/LengthMm" },
             "note": { "type": "string" }
           }

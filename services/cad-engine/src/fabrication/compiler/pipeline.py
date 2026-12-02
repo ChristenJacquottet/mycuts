@@ -12,12 +12,19 @@ from fabrication.assembly.plan import compile_plan
 from fabrication.compiler.resolve import resolve_request
 from fabrication.composition import Composition, PartDefinition
 from fabrication.export import geometry_files, package, tables
-from fabrication.export.settings import DXF_CONVENTION, EXPORT_SETTINGS, OUTLINE_LAYER, drill_layer
+from fabrication.export.settings import (
+    DXF_CONVENTION,
+    EXPORT_SETTINGS,
+    INSIDE_PROFILE_LAYER,
+    OUTLINE_LAYER,
+    drill_layer,
+    pocket_layer,
+)
 from fabrication.export.verify import verify_package
 from fabrication.geometry.parts import build_solid, placed, placement, summary
 from fabrication.hardware import aggregate
 from fabrication.identity import RULE_SET_VERSION, toolchain
-from fabrication.joints import butt_corner_brace
+from fabrication.joints import derive_joint, used_modules
 from fabrication.protocol import schemas
 from fabrication.protocol.canonical import canonical_sha256
 from fabrication.protocol.request import Catalog, Diagnostic, RequestRejected
@@ -34,7 +41,7 @@ QUALIFICATION = {
 
 def _operations(part: PartDefinition) -> list[dict[str, Any]]:
     unknown_tolerance = {"status": "unknown", "note": "No tolerance agreed with a shop."}
-    ops = [
+    ops: list[dict[str, Any]] = [
         {
             "operationId": f"{part.part_id}.outline",
             "partId": part.part_id,
@@ -49,6 +56,45 @@ def _operations(part: PartDefinition) -> list[dict[str, Any]]:
             "source": {"kind": "outline", "id": part.part_id},
         }
     ]
+    for slot in part.slots:
+        op_type = "profile-inside" if slot.through else "pocket"
+        layer = (
+            INSIDE_PROFILE_LAYER if slot.through else pocket_layer(slot.depth_mm or 0.0, slot.face)
+        )
+        entry: dict[str, Any] = {
+            "operationId": f"{part.part_id}.{slot.feature_id}",
+            "partId": part.part_id,
+            "type": op_type,
+            "face": slot.face,
+            "through": slot.through,
+            "depthMm": None if slot.through else slot.depth_mm,
+            "diameterMm": None,
+            "centerMm": [round(slot.center_mm[0], 4), round(slot.center_mm[1], 4)],
+            "sizeMm": [round(slot.length_mm, 4), round(slot.width_mm, 4)],
+            "dxfLayer": layer,
+            "tolerance": unknown_tolerance,
+            "source": {"kind": slot.source_kind, "id": slot.source_id or slot.feature_id},
+        }
+        if slot.dogbone_diameter_mm > 0:
+            entry["dogboneDiameterMm"] = round(slot.dogbone_diameter_mm, 4)
+        ops.append(entry)
+    for cutout in part.cutouts:
+        ops.append(
+            {
+                "operationId": f"{part.part_id}.{cutout.feature_id}",
+                "partId": part.part_id,
+                "type": "profile-inside",
+                "face": "A",
+                "through": True,
+                "depthMm": None,
+                "diameterMm": None,
+                "centerMm": [round(cutout.center_mm[0], 4), round(cutout.center_mm[1], 4)],
+                "sizeMm": [round(cutout.length_mm, 4), round(cutout.width_mm, 4)],
+                "dxfLayer": INSIDE_PROFILE_LAYER,
+                "tolerance": unknown_tolerance,
+                "source": {"kind": cutout.source_kind, "id": cutout.source_id or cutout.feature_id},
+            }
+        )
     for hole in part.holes:
         ops.append(
             {
@@ -56,13 +102,13 @@ def _operations(part: PartDefinition) -> list[dict[str, Any]]:
                 "partId": part.part_id,
                 "type": "drill",
                 "face": hole.face,
-                "through": True,
-                "depthMm": None,
+                "through": hole.through,
+                "depthMm": None if hole.through else hole.depth_mm,
                 "diameterMm": hole.diameter_mm,
-                "centerMm": [hole.center_mm[0], hole.center_mm[1]],
-                "dxfLayer": drill_layer(hole.diameter_mm, True, None, hole.face),
+                "centerMm": [round(hole.center_mm[0], 4), round(hole.center_mm[1], 4)],
+                "dxfLayer": drill_layer(hole.diameter_mm, hole.through, hole.depth_mm, hole.face),
                 "tolerance": unknown_tolerance,
-                "source": {"kind": "template-feature", "id": hole.feature_id},
+                "source": {"kind": hole.source_kind, "id": hole.source_id or hole.feature_id},
             }
         )
     return ops
@@ -143,7 +189,7 @@ def compile_package(request: dict[str, Any], out_dir: Path) -> dict[str, Any]:
     catalog, impl, resolution = resolve_request(request)
     comp: Composition = impl.compose(spec, catalog, resolution)
 
-    derived = [butt_corner_brace.derive(j, catalog.hardware_profile) for j in comp.joints]
+    derived = [derive_joint(j, catalog.hardware_profile) for j in comp.joints]
     contributions = [c for d in derived for c in d.contributions] + comp.extra_hardware
     hardware_lines = aggregate(contributions, catalog)
     plan, plan_issues, reconcile_issues = compile_plan(comp, contributions, hardware_lines)
@@ -179,7 +225,7 @@ def compile_package(request: dict[str, Any], out_dir: Path) -> dict[str, Any]:
         + design.machining_checks(comp.parts, catalog.materials)
         + design.fit_checks(spec, comp, hardware_profiles)
         + design.support_checks(spec, comp)
-        + design.assembly_checks(plan_issues, reconcile_issues)
+        + design.assembly_checks(comp, plan_issues, reconcile_issues)
         + design.qualification_checks()
     )
 
@@ -198,7 +244,7 @@ def compile_package(request: dict[str, Any], out_dir: Path) -> dict[str, Any]:
         "specSha256": identity["specSha256"],
         "template": template_ref,
         "catalog": sorted(request["catalogLock"], key=lambda e: (e["kind"], e["id"], e["version"])),
-        "jointModules": [dict(butt_corner_brace.MODULE)],
+        "jointModules": used_modules(comp.joints) or list(catalog.template["jointModules"]),
         "ruleSetVersion": RULE_SET_VERSION,
         "toolchain": toolchain(),
         "exportSettings": EXPORT_SETTINGS,
@@ -247,6 +293,7 @@ def compile_package(request: dict[str, Any], out_dir: Path) -> dict[str, Any]:
                 part_ops,
                 {**dxf_identity, "MYCUTS_PART_ID": part.part_id},
                 out_dir / record["files"]["dxf"],
+                part=part,
             )
     geometry_files.write_glb(
         [instances[k] for k in sorted(instances)], out_dir / "preview" / "assembly.glb"

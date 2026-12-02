@@ -166,6 +166,8 @@ export interface Part {
   files: {
     step: string;
     dxf: string | null;
+    svg?: string | null;
+    shaperSvg?: string | null;
   };
   massEstimate: {
     kg: number | null;
@@ -188,7 +190,7 @@ export interface Operation {
    * Stable semantic identifier. Array position is never identity.
    */
   partId: string;
-  type: "profile-cut" | "drill";
+  type: "profile-cut" | "profile-inside" | "pocket" | "drill";
   face: "A" | "B";
   through: boolean;
   /**
@@ -197,6 +199,8 @@ export interface Operation {
   depthMm: number | null;
   diameterMm: number | null;
   centerMm: [number, number] | null;
+  sizeMm?: [number, number] | null;
+  dogboneDiameterMm?: number | null;
   dxfLayer: string;
   tolerance: {
     status: "unknown" | "agreed";
@@ -224,7 +228,7 @@ export interface Joint {
      */
     hardwareId: string;
     quantity: number | null;
-    placement: "specified" | "marked-at-assembly" | "unknown";
+    placement: "specified" | "marked-at-assembly" | "cnc-machined" | "unknown";
     /**
      * Assembly-frame positions where the source specifies them.
      */
@@ -232,7 +236,7 @@ export interface Joint {
     note: string;
   }[];
   fit: {
-    kind: "butt-contact" | "running-gap";
+    kind: "butt-contact" | "running-gap" | "tab-and-slot" | "threaded-insert";
     clearanceMm: number;
     note: string;
   };

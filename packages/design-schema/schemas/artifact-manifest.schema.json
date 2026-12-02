@@ -56,8 +56,13 @@
               "hardware",
               "part-step",
               "part-dxf",
+              "part-svg",
+              "part-shaper-svg",
+              "sheet-estimate-svg",
               "assembly-plan",
-              "preview-glb"
+              "preview-glb",
+              "preview-part-map",
+              "preview-viewer"
             ]
           },
           "mediaType": { "type": "string" },

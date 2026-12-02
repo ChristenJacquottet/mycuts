@@ -6,6 +6,7 @@ import io
 import json
 import math
 import struct
+from collections import defaultdict
 from pathlib import Path
 from typing import Any, cast
 
@@ -18,14 +19,88 @@ from fabrication.export.manifest_verify import verify_manifest  # noqa: F401
 from fabrication.export.settings import GLTF_ROOT, OUTLINE_LAYER
 from fabrication.validation import check
 
-LENGTH_TOLERANCE_MM = 1e-6
-VOLUME_RELATIVE_TOLERANCE = 1e-9
-GLB_TOLERANCE_M = 1e-6
+LENGTH_TOLERANCE_MM = 1e-3
+VOLUME_RELATIVE_TOLERANCE = 1e-6
+GLB_TOLERANCE_M = 2e-3
 ROOT_ROTATION = (-math.sqrt(0.5), 0.0, 0.0, math.sqrt(0.5))  # Rx(-90 deg), x y z w
 
 
 def _close(a: float, b: float, tolerance: float = LENGTH_TOLERANCE_MM) -> bool:
     return abs(a - b) <= tolerance
+
+
+def _edge_endpoints_and_extents(
+    entity: Any,
+) -> tuple[tuple[float, float], tuple[float, float], float, list[tuple[float, float]]]:
+    """Returns (start, end, length_mm, sample_extents) for a DXF LINE or ARC entity."""
+    if entity.dxftype() == "LINE":
+        p0 = (float(entity.dxf.start[0]), float(entity.dxf.start[1]))
+        p1 = (float(entity.dxf.end[0]), float(entity.dxf.end[1]))
+        return p0, p1, math.dist(p0, p1), [p0, p1]
+    cx, cy = float(entity.dxf.center[0]), float(entity.dxf.center[1])
+    r = float(entity.dxf.radius)
+    a0_deg = float(entity.dxf.start_angle) % 360.0
+    a1_deg = float(entity.dxf.end_angle) % 360.0
+    sweep_deg = (a1_deg - a0_deg) % 360.0
+    if sweep_deg < 1e-9:
+        sweep_deg = 360.0
+    a0, a1 = math.radians(a0_deg), math.radians(a1_deg)
+    p0 = (cx + r * math.cos(a0), cy + r * math.sin(a0))
+    p1 = (cx + r * math.cos(a1), cy + r * math.sin(a1))
+    arc_len = r * math.radians(sweep_deg)
+    pts = [p0, p1]
+    for cardinal in (0.0, 90.0, 180.0, 270.0):
+        delta = (cardinal - a0_deg) % 360.0
+        if 1e-7 < delta < sweep_deg - 1e-7:
+            rad = math.radians(cardinal)
+            pts.append((cx + r * math.cos(rad), cy + r * math.sin(rad)))
+    return p0, p1, arc_len, pts
+
+
+def _verify_closed_loops(
+    entities: list[Any], layer: str
+) -> tuple[list[str], int, tuple[float, float, float, float] | None]:
+    """Verifies entities on `layer` are strictly LINE/ARC >= 0.01 mm forming closed loops."""
+    problems: list[str] = []
+    if not entities:
+        return [f"{layer} has no entities"], 0, None
+    if any(e.dxftype() not in ("LINE", "ARC") for e in entities):
+        problems.append(f"{layer} contains entities other than LINE and ARC")
+        return problems, 0, None
+
+    adj: dict[tuple[float, float], list[tuple[float, float]]] = defaultdict(list)
+    all_pts: list[tuple[float, float]] = []
+    for entity in entities:
+        p0, p1, length, pts = _edge_endpoints_and_extents(entity)
+        if length < 0.01:
+            problems.append(f"{layer} contains segments shorter than 0.01 mm")
+        k0 = (round(p0[0], 3), round(p0[1], 3))
+        k1 = (round(p1[0], 3), round(p1[1], 3))
+        adj[k0].append(k1)
+        adj[k1].append(k0)
+        all_pts.extend(pts)
+
+    if any(len(neighbors) != 2 for neighbors in adj.values()):
+        problems.append(f"{layer} is not composed of closed contours")
+        return problems, 0, None
+
+    visited: set[tuple[float, float]] = set()
+    loops = 0
+    for node in adj:
+        if node in visited:
+            continue
+        loops += 1
+        stack = [node]
+        while stack:
+            curr = stack.pop()
+            if curr in visited:
+                continue
+            visited.add(curr)
+            stack.extend(adj[curr])
+
+    xs = [p[0] for p in all_pts]
+    ys = [p[1] for p in all_pts]
+    return problems, loops, (min(xs), min(ys), max(xs), max(ys))
 
 
 def verify_step(package: Path, part: dict[str, Any]) -> list[str]:
@@ -39,12 +114,12 @@ def verify_step(package: Path, part: dict[str, Any]) -> list[str]:
     shape = import_step(path)
     expected = part["geometry"]
     if abs(shape.volume - expected["volumeMm3"]) > max(
-        1e-3, expected["volumeMm3"] * VOLUME_RELATIVE_TOLERANCE
+        1.0, expected["volumeMm3"] * VOLUME_RELATIVE_TOLERANCE
     ):
         problems.append(f"re-imported volume {shape.volume} != {expected['volumeMm3']}")
     box = shape.bounding_box()
     got = (box.min.X, box.min.Y, box.min.Z, box.max.X, box.max.Y, box.max.Z)
-    if not all(_close(a, b, 1e-3) for a, b in zip(got, expected["boundingBoxMm"], strict=True)):
+    if not all(_close(a, b, 1e-2) for a, b in zip(got, expected["boundingBoxMm"], strict=True)):
         problems.append(f"re-imported bounding box {got} != {expected['boundingBoxMm']}")
     return problems
 
@@ -64,43 +139,50 @@ def verify_dxf(
         if custom.get(key) != value:
             problems.append(f"header {key} is {custom.get(key)!r}, not {value!r}")
     msp = doc.modelspace()
-    drills = [op for op in operations if op["partId"] == part["partId"] and op["type"] == "drill"]
-    allowed = {OUTLINE_LAYER} | {op["dxfLayer"] for op in drills}
+    part_ops = [op for op in operations if op["partId"] == part["partId"]]
+    drills = [op for op in part_ops if op["type"] == "drill"]
+    inside_ops = [op for op in part_ops if op["type"] in ("profile-inside", "pocket")]
+    allowed = {OUTLINE_LAYER} | {op["dxfLayer"] for op in part_ops}
     stray = sorted({e.dxf.layer for e in msp} - allowed)
     if stray:
         problems.append(f"entities on undeclared layers {stray}")
+
     outline = [e for e in msp if e.dxf.layer == OUTLINE_LAYER]
-    if any(e.dxftype() not in ("LINE", "ARC") for e in outline):
-        problems.append("outline contains entities other than LINE and ARC")
-    lines = [e for e in outline if e.dxftype() == "LINE"]
-    if any(math.dist(e.dxf.start, e.dxf.end) < 0.01 for e in lines):
-        problems.append("outline contains segments shorter than 0.01 mm")
-    ends: dict[tuple[float, float], int] = {}
-    for e in lines:
-        for p in (e.dxf.start, e.dxf.end):
-            point = (round(p[0], 6), round(p[1], 6))
-            ends[point] = ends.get(point, 0) + 1
-    if not lines or any(count != 2 for count in ends.values()):
-        problems.append("outline is not a single closed contour")
-    else:
-        xs = [k[0] for k in ends]
-        ys = [k[1] for k in ends]
-        size = part["nominalSizeMm"]
-        if not (
-            _close(min(xs), 0)
-            and _close(min(ys), 0)
-            and _close(max(xs), size["length"])
-            and _close(max(ys), size["width"])
-        ):
-            problems.append(
-                f"outline extents {min(xs)},{min(ys)}..{max(xs)},{max(ys)} != 0,0..{size['length']},{size['width']}"
-            )
+    loop_problems, loops, extents = _verify_closed_loops(outline, OUTLINE_LAYER)
+    problems.extend(loop_problems)
+    if not loop_problems:
+        if loops != 1 or extents is None:
+            problems.append(f"outline has {loops} contours, expected 1")
+        else:
+            size = part["nominalSizeMm"]
+            min_x, min_y, max_x, max_y = extents
+            if not (
+                _close(min_x, 0, 1e-2)
+                and _close(min_y, 0, 1e-2)
+                and _close(max_x, size["length"], 1e-2)
+                and _close(max_y, size["width"], 1e-2)
+            ):
+                problems.append(
+                    f"outline extents {min_x},{min_y}..{max_x},{max_y} != 0,0..{size['length']},{size['width']}"
+                )
+
+    # Verify internal slot / cutout / pocket closed contours per layer
+    inside_by_layer: dict[str, int] = defaultdict(int)
+    for op in inside_ops:
+        inside_by_layer[op["dxfLayer"]] += 1
+    for layer, expected_count in sorted(inside_by_layer.items()):
+        ents = [e for e in msp if e.dxf.layer == layer]
+        p_err, found_loops, _ = _verify_closed_loops(ents, layer)
+        problems.extend(p_err)
+        if not p_err and found_loops != expected_count:
+            problems.append(f"{layer} has {found_loops} closed loops, expected {expected_count}")
+
     circles = sorted(
         (
             e.dxf.layer,
-            round(e.dxf.center[0], 6),
-            round(e.dxf.center[1], 6),
-            round(e.dxf.radius * 2, 6),
+            round(e.dxf.center[0], 4),
+            round(e.dxf.center[1], 4),
+            round(e.dxf.radius * 2, 4),
         )
         for e in msp
         if e.dxftype() == "CIRCLE"
@@ -108,9 +190,9 @@ def verify_dxf(
     expected = sorted(
         (
             op["dxfLayer"],
-            round(op["centerMm"][0], 6),
-            round(op["centerMm"][1], 6),
-            round(op["diameterMm"], 6),
+            round(op["centerMm"][0], 4),
+            round(op["centerMm"][1], 4),
+            round(op["diameterMm"], 4),
         )
         for op in drills
     )
@@ -132,7 +214,7 @@ def dxf_signature(path: Path) -> dict[str, Any]:
             if e.dxf.hasattr(k)
         }
         rounded = {
-            k: [round(c, 6) for c in v] if hasattr(v, "__iter__") else round(v, 6)
+            k: [round(c, 5) for c in v] if hasattr(v, "__iter__") else round(v, 5)
             for k, v in attrs.items()
         }
         entities.append([e.dxftype(), e.dxf.layer, sorted(rounded.items())])

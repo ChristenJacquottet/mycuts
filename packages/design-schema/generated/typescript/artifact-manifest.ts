@@ -43,8 +43,13 @@ export interface ArtifactManifest {
         | "hardware"
         | "part-step"
         | "part-dxf"
+        | "part-svg"
+        | "part-shaper-svg"
+        | "sheet-estimate-svg"
         | "assembly-plan"
-        | "preview-glb";
+        | "preview-glb"
+        | "preview-part-map"
+        | "preview-viewer";
       mediaType: string;
       bytes: number;
       sha256: string;
@@ -63,8 +68,13 @@ export interface ArtifactManifest {
         | "hardware"
         | "part-step"
         | "part-dxf"
+        | "part-svg"
+        | "part-shaper-svg"
+        | "sheet-estimate-svg"
         | "assembly-plan"
-        | "preview-glb";
+        | "preview-glb"
+        | "preview-part-map"
+        | "preview-viewer";
       mediaType: string;
       bytes: number;
       sha256: string;

@@ -2,8 +2,9 @@
 
 from typing import Any
 
-DXF_CONVENTION = {"id": "mycuts.dxf-operations", "version": "0.1.0"}
+DXF_CONVENTION = {"id": "mycuts.dxf-operations", "version": "0.2.0"}
 OUTLINE_LAYER = "CUT-PROFILE-OUTSIDE"
+INSIDE_PROFILE_LAYER = "CUT-PROFILE-INSIDE"
 GLTF_ROOT = "assembly"
 
 EXPORT_SETTINGS: dict[str, Any] = {
@@ -34,3 +35,8 @@ def drill_layer(diameter_mm: float, through: bool, depth_mm: float | None, face:
     if depth_mm is None:
         raise ValueError("A blind operation needs a depth")
     return f"DRILL-BLIND-D{number(diameter_mm)}-Z{number(depth_mm)}-FACE-{face}"
+
+
+def pocket_layer(depth_mm: float, face: str) -> str:
+    """ADR-016 v0.2.0: CUT-POCKET-INSIDE-Z<depth>-FACE-<A|B>."""
+    return f"CUT-POCKET-INSIDE-Z{number(depth_mm)}-FACE-{face}"

@@ -2,10 +2,18 @@
 
 from types import ModuleType
 
-from fabrication.templates import desk_plywood_fixed_v1
+from fabrication.templates import (
+    desk_plywood_fixed_v1,
+    desk_plywood_flatpack_v1,
+    desk_plywood_standing_top_v1,
+    riser_monitor_v1,
+)
 
 _REGISTRY: dict[str, ModuleType] = {
     "fabrication.templates.desk_plywood_fixed_v1": desk_plywood_fixed_v1,
+    "fabrication.templates.desk_plywood_flatpack_v1": desk_plywood_flatpack_v1,
+    "fabrication.templates.desk_plywood_standing_top_v1": desk_plywood_standing_top_v1,
+    "fabrication.templates.riser_monitor_v1": riser_monitor_v1,
 }
 
 

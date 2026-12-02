@@ -245,7 +245,7 @@ export interface HardwareProfile {
   id: string;
   version: string;
   name: string;
-  kind: "bracket" | "screw" | "adhesive" | "grommet" | "frame-fastener";
+  kind: "bracket" | "screw" | "adhesive" | "grommet" | "frame-fastener" | "threaded-insert" | "bolt";
   /**
    * specified: an exact part is chosen. candidate-unverified: a named candidate whose fit is unchecked. unselected: no product chosen.
    */

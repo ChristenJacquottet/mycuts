@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "0.1.0",
+  "template": {
+    "id": "desk.plywood.flatpack.v1",
+    "version": "0.1.0"
+  },
+  "units": "mm",
+  "coordinateSystem": "right-handed-z-up",
+  "parameters": {
+    "width": 700,
+    "depth": 700,
+    "deskHeight": 740,
+    "cornerRadius": 25,
+    "cutterDiameter": 6.35,
+    "jointClearance": 0.2,
+    "cableOpenings": "pair-60"
+  },
+  "materialSelection": {
+    "profileId": "plywood.reference.nominal-18",
+    "profileVersion": "0.1.0",
+    "stockThicknessMeasuredMm": null,
+    "stockBatchId": null
+  },
+  "finishSelection": {
+    "profileId": "finish.unselected",
+    "version": "0.1.0"
+  },
+  "accessories": [],
+  "equipment": [],
+  "requirements": {
+    "loadCaseSetId": null,
+    "assemblyToolPreference": "minimal",
+    "maximumPackagedPartLengthMm": null
+  }
+}

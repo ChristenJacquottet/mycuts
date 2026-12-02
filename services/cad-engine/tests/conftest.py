@@ -24,8 +24,14 @@ def reference_spec() -> dict[str, Any]:
     )
 
 
+def template_spec(template_id: str, fixture_rel: str, version: str = "0.1.0") -> dict[str, Any]:
+    return _read(CATALOG / "templates" / template_id / version / fixture_rel)
+
+
 def make_request(spec: dict[str, Any], mode: str = "build") -> dict[str, Any]:
-    template = _read(TEMPLATE_DIR / "manifest.json")
+    tid = spec["template"]["id"]
+    tver = spec["template"]["version"]
+    template = _read(CATALOG / "templates" / tid / tver / "manifest.json")
     materials = [
         _read(CATALOG / "materials" / r["id"] / f"{r['version']}.json")
         for r in template["compatibleMaterials"]

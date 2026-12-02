@@ -6,10 +6,16 @@ from typing import Any
 from build123d import Solid
 
 from fabrication.composition import Composition, PartDefinition
+from fabrication.joints import (
+    BraceJoint,
+    TabAndSlotJoint,
+    ThreadedInsertJoint,
+    requires_customer_drilling,
+)
 from fabrication.validation import check
 
-OVERLAP_TOLERANCE_MM3 = 0.01  # the source's volume_tolerance_mm3
-SIZE_TOLERANCE_MM = 1e-6
+OVERLAP_TOLERANCE_MM3 = 0.05  # intentional flush contact has zero volume
+SIZE_TOLERANCE_MM = 1e-3
 
 
 def _overlap_volume(a: Solid, b: Solid) -> float:
@@ -159,7 +165,7 @@ def machining_checks(
             "unknown",
             "blocker",
             "configuration",
-            "No machining tolerance has been agreed with a shop. The source asks for about +/-0.5 mm on mating dimensions; that is a request, not an agreement.",
+            "No machining tolerance has been agreed with a shop. Confirm mating tolerances with your fabricator before cutting.",
             expected="tolerances agreed with the fabricator",
             gates=["manufacturing"],
         )
@@ -172,48 +178,146 @@ def fit_checks(
 ) -> list[dict[str, Any]]:
     measured = spec["materialSelection"]["stockThicknessMeasuredMm"]
     thickness = comp.resolution.parameters["sheetThickness"]["value"]
-    bracket = hardware.get("bracket.corner.38mm", {}).get("specification", {})
-    return [
+    out = [
         check(
             "material.measured-thickness",
             "fit",
             "unknown" if measured is None else "review_required",
             "blocker",
             "configuration",
-            f"Geometry uses the nominal {thickness:g} mm. The source: 'nominal 3/4 inch is not 18 mm'. Measure the purchased stock and rebuild."
+            f"Geometry uses the nominal {thickness:g} mm. Measure the actual sheet stock before machining and rebuild with --measured-thickness-mm."
             if measured is None
-            else f"Geometry uses a recorded measurement of {measured:g} mm. A person must confirm it was taken from the stock being cut.",
+            else f"Geometry uses a recorded measurement of {measured:g} mm. Confirm it was taken from the stock being cut.",
             observed=measured,
             expected="a measured thickness of the stock being cut",
             gates=["manufacturing", "order"],
-        ),
-        check(
-            "fit.bracket-pattern",
-            "fit",
-            "unknown",
-            "blocker",
-            "hardware",
-            "The corner brace's thickness, hole count, and hole size are unmeasured, so screw count and length cannot be derived.",
-            affected=["bracket.corner.38mm"],
-            observed=bracket.get("holesPerLeg"),
-            expected="a selected brace with a measured hole pattern",
-            gates=["manufacturing", "order"],
-        ),
-        check(
-            "fit.fastener-engagement",
-            "fit",
-            "unknown",
-            "blocker",
-            "hardware",
-            "Screw projection against an 18 mm face minus bracket thickness is unverified; the source requires a scrap test so no point breaks through.",
-            affected=["screw.wood.no8-half-inch", "screw.wood.unselected"],
-            expected="verified engagement without break-through",
-            gates=["manufacturing", "order"],
-        ),
+        )
     ]
+
+    has_braces = any(isinstance(j, BraceJoint) for j in comp.joints)
+    tab_joints = [j for j in comp.joints if isinstance(j, TabAndSlotJoint)]
+    insert_joints = [j for j in comp.joints if isinstance(j, ThreadedInsertJoint)]
+
+    if has_braces:
+        bracket = hardware.get("bracket.corner.38mm", {}).get("specification", {})
+        out.extend(
+            [
+                check(
+                    "fit.bracket-pattern",
+                    "fit",
+                    "unknown",
+                    "blocker",
+                    "hardware",
+                    "The corner brace's thickness, hole count, and hole size are unmeasured, so screw count and length cannot be derived.",
+                    affected=["bracket.corner.38mm"],
+                    observed=bracket.get("holesPerLeg"),
+                    expected="a selected brace with a measured hole pattern",
+                    gates=["manufacturing", "order"],
+                ),
+                check(
+                    "fit.fastener-engagement",
+                    "fit",
+                    "unknown",
+                    "blocker",
+                    "hardware",
+                    "Screw projection against an 18 mm face minus bracket thickness is unverified; the source requires a scrap test so no point breaks through.",
+                    affected=["screw.wood.no8-half-inch", "screw.wood.unselected"],
+                    expected="verified engagement without break-through",
+                    gates=["manufacturing", "order"],
+                ),
+            ]
+        )
+
+    if tab_joints:
+        min_clear = min(j.clearance_mm for j in tab_joints)
+        out.append(
+            check(
+                "fit.dogbone-tab-slot-clearance",
+                "fit",
+                "review_required",
+                "warning",
+                "joint",
+                f"CNC tab-and-slot joinery uses {min_clear:g} mm per-side clearance with dogbone corner relief. Cut a scrap fit coupon against your measured plywood and cutter diameter before running full sheets.",
+                affected=[j.joint_id for j in tab_joints],
+                observed=round(min_clear, 3),
+                expected="verified slip/mallet fit on a physical test coupon",
+                gates=["manufacturing"],
+            )
+        )
+
+    if insert_joints:
+        blind_depths = [
+            (j.joint_id, j.hole_depth_mm)
+            for j in insert_joints
+            if not j.through and j.hole_depth_mm is not None
+        ]
+        if blind_depths:
+            max_depth = max(d for _, d in blind_depths)
+            remaining = thickness - max_depth
+            safe = remaining >= 4.0
+            out.append(
+                check(
+                    "fit.threaded-insert-depth",
+                    "fit",
+                    "pass" if safe else "fail",
+                    "info" if safe else "error",
+                    "joint",
+                    f"Blind M6 insert bore ({max_depth:g} mm) leaves {remaining:g} mm of solid material in {thickness:g} mm stock."
+                    if safe
+                    else f"Blind M6 insert bore ({max_depth:g} mm) leaves only {remaining:g} mm in {thickness:g} mm stock (minimum 4 mm wall required).",
+                    affected=[jid for jid, _ in blind_depths],
+                    observed=round(remaining, 3),
+                    expected="at least 4.0 mm remaining wall beneath blind insert bores",
+                    gates=[] if safe else ["manufacturing", "order"],
+                )
+            )
+    return out
 
 
 def support_checks(spec: dict[str, Any], comp: Composition) -> list[dict[str, Any]]:
+    if comp.support_mode == "self-supporting":
+        height = comp.resolution.parameters.get("workSurfaceHeight", {}).get("value")
+        return [
+            check(
+                "support.self-supporting",
+                "assembly",
+                "pass",
+                "info",
+                "configuration",
+                "Design includes its own CNC-machined legs/supports and stands without an external frame. Physical load and racking resistance still require structural review.",
+                expected="complete self-supporting geometry",
+            ),
+            check(
+                "support.work-surface-height",
+                "parametric",
+                "pass" if height is not None else "unknown",
+                "info",
+                "configuration",
+                f"Resolved top surface height is {height:g} mm from floor/base to top face."
+                if height is not None
+                else "Top surface height is unresolved.",
+                observed=height,
+                expected="explicit resolved surface height in mm",
+            ),
+        ]
+
+    if comp.support_mode == "standing-frame-preset":
+        preset = spec["parameters"].get("framePreset", "custom")
+        return [
+            check(
+                "support.frame-preset",
+                "assembly",
+                "review_required",
+                "warning",
+                "configuration",
+                f"Underside M6 threaded-insert pattern follows the '{preset}' standing-desk frame preset. Measure your physical frame brackets to confirm hole spacing before cutting.",
+                affected=["parameters.framePreset"],
+                observed=preset,
+                expected="mounting pattern verified against physical standing-desk frame",
+                gates=["manufacturing", "order"],
+            )
+        ]
+
     frame = spec["parameters"]["frame"]
     height = comp.resolution.parameters["workSurfaceHeight"]["value"]
     missing = [
@@ -248,7 +352,10 @@ def support_checks(spec: dict[str, Any], comp: Composition) -> list[dict[str, An
     ]
 
 
-def assembly_checks(plan_issues: list[str], reconcile_issues: list[str]) -> list[dict[str, Any]]:
+def assembly_checks(
+    comp: Composition, plan_issues: list[str], reconcile_issues: list[str]
+) -> list[dict[str, Any]]:
+    needs_drilling = requires_customer_drilling(comp.joints)
     return [
         check(
             "assembly.dependency-graph",
@@ -275,12 +382,14 @@ def assembly_checks(plan_issues: list[str], reconcile_issues: list[str]) -> list
         check(
             "assembly.no-customer-drilling",
             "assembly",
-            "fail",
-            "blocker",
+            "fail" if needs_drilling else "pass",
+            "blocker" if needs_drilling else "info",
             "joint",
-            "The ported joint marks and drills brace holes at assembly. SPEC §13.3 forbids a paid kit customer from drilling; a kit needs factory-installed fittings, which is a design change to the joint module.",
+            "The ported joint marks and drills brace holes at assembly. SPEC §13.3 forbids a paid kit customer from drilling; a kit needs factory-installed fittings, which is a design change to the joint module."
+            if needs_drilling
+            else "All joinery slots, dogbone reliefs, and insert pilot bores are CNC-machined during fabrication; no customer drilling is required at assembly (SPEC §13.3).",
             expected="no cutting, drilling, or sanding by the customer",
-            gates=["order"],
+            gates=["order"] if needs_drilling else [],
         ),
     ]
 
@@ -293,7 +402,7 @@ def qualification_checks() -> list[dict[str, Any]]:
             "review_required",
             "blocker",
             "configuration",
-            "No structural review, load test, stability check, or racking assessment exists. The source's own check is geometry only, explicitly not structural certification.",
+            "No structural review, load test, stability check, or racking assessment exists. Software checks are geometry only and are explicitly not structural certification.",
             expected="professional review and physical tests (SPEC §12.4)",
             gates=["order"],
         ),

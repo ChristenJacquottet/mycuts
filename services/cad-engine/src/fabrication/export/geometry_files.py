@@ -10,7 +10,15 @@ import ezdxf
 from build123d import Axis, Compound, Edge, GeomType, Solid, Unit, export_gltf, export_step
 from ezdxf import units
 
-from fabrication.export.settings import EXPORT_SETTINGS, GLTF_ROOT, OUTLINE_LAYER
+from fabrication.composition import PartDefinition
+from fabrication.export.settings import (
+    EXPORT_SETTINGS,
+    GLTF_ROOT,
+    INSIDE_PROFILE_LAYER,
+    OUTLINE_LAYER,
+    pocket_layer,
+)
+from fabrication.geometry.parts import cutout_face, slot_face
 
 
 def write_step(solid: Solid, path: Path) -> None:
@@ -47,7 +55,11 @@ def _add_edge(msp: Any, edge: Edge, layer: str) -> None:
 
 
 def write_dxf(
-    solid: Solid, operations: list[dict[str, Any]], identity: dict[str, str], path: Path
+    solid: Solid,
+    operations: list[dict[str, Any]],
+    identity: dict[str, str],
+    path: Path,
+    part: PartDefinition | None = None,
 ) -> None:
     """Production geometry only, drawn in part-local XY as seen from face A. Identity travels in
     header custom properties, never as drawn text on a production layer. Written in one pass
@@ -60,12 +72,37 @@ def write_dxf(
         for key, value in identity.items():
             doc.header.custom_vars.append(key, value)
         drills = [op for op in operations if op["type"] == "drill"]
-        for layer in [OUTLINE_LAYER, *sorted({op["dxfLayer"] for op in drills})]:
+        layers = [
+            OUTLINE_LAYER,
+            *sorted({op["dxfLayer"] for op in operations if op["dxfLayer"] != OUTLINE_LAYER}),
+        ]
+        for layer in layers:
             doc.layers.add(layer)
         msp = doc.modelspace()
-        face_b = solid.faces().sort_by(Axis.Z)[0]
+        # Pick the primary bottom (face B) face with the largest area so blind cavities on z=0
+        # never overshadow the outer perimeter.
+        bottom_faces = [f for f in solid.faces() if abs(f.center().Z) < 1e-4]
+        face_b = (
+            max(bottom_faces, key=lambda f: f.area)
+            if bottom_faces
+            else solid.faces().sort_by(Axis.Z)[0]
+        )
         for edge in face_b.outer_wire().order_edges():
             _add_edge(msp, edge, OUTLINE_LAYER)
+
+        if part is not None:
+            for slot in part.slots:
+                layer = (
+                    INSIDE_PROFILE_LAYER
+                    if slot.through
+                    else pocket_layer(slot.depth_mm or 0.0, slot.face)
+                )
+                for edge in slot_face(slot).outer_wire().order_edges():
+                    _add_edge(msp, edge, layer)
+            for cutout in part.cutouts:
+                for edge in cutout_face(cutout).outer_wire().order_edges():
+                    _add_edge(msp, edge, INSIDE_PROFILE_LAYER)
+
         for op in drills:
             msp.add_circle(
                 tuple(op["centerMm"]), op["diameterMm"] / 2, dxfattribs={"layer": op["dxfLayer"]}

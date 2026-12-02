@@ -1,0 +1,177 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "riser.monitor.v1",
+  "version": "0.1.0",
+  "name": "Slotted CNC plywood monitor riser / desk shelf",
+  "summary": "Compact single-sheet CNC plywood monitor riser and desk shelf with rounded corners, interlocking dogbone tab-and-slot side legs, rear stabilizer rail, optional center storage divider, and optional rear cable notch. Zero fasteners, zero customer drilling — ideal 1-hour weekend CNC cut.",
+  "license": "CERN-OHL-P-2.0",
+  "author": "mycuts contributors",
+  "implementation": {
+    "engine": "mycuts-cad-engine",
+    "module": "fabrication.templates.riser_monitor_v1",
+    "version": "0.1.0"
+  },
+  "qualification": {
+    "status": "unqualified",
+    "orderableParameterDomain": {},
+    "evidence": [],
+    "testedEnvelope": null
+  },
+  "parameterSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "width",
+      "depth",
+      "height",
+      "cornerRadius",
+      "centerDivider",
+      "rearCableNotch",
+      "cutterDiameter",
+      "jointClearance"
+    ],
+    "properties": {
+      "width": {
+        "description": "Overall riser width in mm (generation domain 450-1200 mm).",
+        "type": "number",
+        "minimum": 450,
+        "maximum": 1200
+      },
+      "depth": {
+        "description": "Overall riser front-to-back depth in mm (generation domain 180-340 mm).",
+        "type": "number",
+        "minimum": 180,
+        "maximum": 340
+      },
+      "height": {
+        "description": "Overall top-surface elevation above the desk in mm (generation domain 70-180 mm).",
+        "type": "number",
+        "minimum": 70,
+        "maximum": 180
+      },
+      "cornerRadius": {
+        "description": "Top deck outer corner radius in mm (0-40 mm).",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 40
+      },
+      "centerDivider": {
+        "description": "Include an interlocking center divider splitting under-shelf storage into two bays.",
+        "type": "boolean"
+      },
+      "rearCableNotch": {
+        "description": "Include a rounded rear cable pass-through notch on the top deck.",
+        "type": "boolean"
+      },
+      "cutterDiameter": {
+        "description": "CNC router bit diameter in mm used for dogbone corner relief fillets.",
+        "type": "number",
+        "minimum": 3,
+        "maximum": 12.7
+      },
+      "jointClearance": {
+        "description": "Per-side slip-fit clearance added to machined mortise slots in mm.",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      }
+    }
+  },
+  "parameterDefaults": {
+    "width": 900,
+    "depth": 240,
+    "height": 110,
+    "cornerRadius": 15,
+    "centerDivider": true,
+    "rearCableNotch": true,
+    "cutterDiameter": 6.35,
+    "jointClearance": 0.2
+  },
+  "parameterProvenance": {
+    "width": {
+      "source": "Dual-bay desktop shelf ergonomics",
+      "note": "900 mm default holds a monitor plus audio/laptop storage bays underneath."
+    },
+    "depth": {
+      "source": "Monitor stand footprint reference",
+      "note": "240 mm default accommodates standard monitor bases."
+    },
+    "height": {
+      "source": "Ergonomic eye-level monitor lift + keyboard clearance",
+      "note": "110 mm default leaves 92 mm clear storage height beneath an 18 mm deck."
+    },
+    "cornerRadius": {
+      "source": "CNC plywood desk accessory convention",
+      "note": "15 mm rounded corners."
+    },
+    "centerDivider": {
+      "source": "Dual-bay storage organization + center span stiffening",
+      "note": "Interlocks with both top deck and rear stabilizer rail."
+    },
+    "rearCableNotch": {
+      "source": "Desktop cable routing convenience",
+      "note": "Rounded rear pass-through notch clear of the back stabilizer rail."
+    },
+    "cutterDiameter": {
+      "source": "Standard 1/4 inch (6.35 mm) CNC router bit",
+      "note": "Sizes dogbone reliefs on all internal slots and tenon shoulders."
+    },
+    "jointClearance": {
+      "source": "CNC plywood tab-and-slot practice",
+      "note": "0.2 mm nominal per-side clearance; verify on a scrap test coupon."
+    }
+  },
+  "compatibleMaterials": [
+    {
+      "id": "plywood.reference.nominal-18",
+      "version": "0.1.0"
+    }
+  ],
+  "finishes": [
+    {
+      "id": "finish.unselected",
+      "version": "0.1.0"
+    }
+  ],
+  "hardware": [
+    {
+      "id": "adhesive.wood-glue",
+      "version": "0.1.0"
+    }
+  ],
+  "jointModules": [
+    {
+      "id": "joint.tab-and-slot-dogbone",
+      "version": "0.1.0"
+    }
+  ],
+  "requiredOperations": ["profile-cut", "profile-inside"],
+  "specialTooling": [],
+  "fixtures": {
+    "accepted": ["fixtures/accepted/default-900.design-spec.json"],
+    "rejected": ["fixtures/rejected/height-too-low.design-spec.json"]
+  },
+  "requiredUnknowns": [
+    {
+      "unknownId": "material.measured-thickness",
+      "description": "Measured thickness of the actual sheet stock; slot widths must match real sheet thickness.",
+      "resolvedBy": "Measuring stock and rebuilding with --measured-thickness-mm."
+    },
+    {
+      "unknownId": "structural.review",
+      "description": "Physical monitor load capacity and dry-fit retention.",
+      "resolvedBy": "Physical test cut and load verification."
+    }
+  ],
+  "reviewConditions": [
+    "Cut a small scrap tab-and-slot fit coupon before machining the full riser."
+  ],
+  "knownLimitations": [
+    "Unqualified parametric design: geometrically verified with zero overlap, not physically load-tested.",
+    "Dry-fit friction depends on actual plywood thickness and CNC bit wear."
+  ],
+  "source": {
+    "source": "mycuts catalog template riser.monitor.v1",
+    "note": "Compact single-sheet CNC plywood monitor riser with dogbone joinery."
+  }
+}

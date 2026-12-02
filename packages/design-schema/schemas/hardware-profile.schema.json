@@ -27,7 +27,15 @@
     "name": { "type": "string" },
     "kind": {
       "type": "string",
-      "enum": ["bracket", "screw", "adhesive", "grommet", "frame-fastener"]
+      "enum": [
+        "bracket",
+        "screw",
+        "adhesive",
+        "grommet",
+        "frame-fastener",
+        "threaded-insert",
+        "bolt"
+      ]
     },
     "selectionStatus": {
       "description": "specified: an exact part is chosen. candidate-unverified: a named candidate whose fit is unchecked. unselected: no product chosen.",
