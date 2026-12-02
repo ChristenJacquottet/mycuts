@@ -116,7 +116,32 @@ describe("mcp-config", () => {
       cwd: outside,
     });
     expect(badClient.status).toBe(2);
-    expect(badClient.stderr).toContain("--client must be json, claude, or codex");
+    expect(badClient.stderr).toContain("--client must be json, claude, claude-code");
+
+    const cursorOut = runCli(["mcp-config", relativeProject, "--client", "cursor"], {
+      cwd: outside,
+    });
+    expect(cursorOut.status, cursorOut.stderr).toBe(0);
+    expect(JSON.parse(cursorOut.stdout).mcpServers.mycuts.args).toEqual([
+      resolve(mcpEntry),
+      "--project",
+      resolve(outside, relativeProject),
+    ]);
+
+    const desktopJson = runCli(
+      ["mcp-config", relativeProject, "--client", "claude-desktop", "--json"],
+      {
+        cwd: outside,
+      },
+    );
+    expect(desktopJson.status, desktopJson.stderr).toBe(0);
+    expect(JSON.parse(desktopJson.stdout).targetPathHint).toContain("claude_desktop_config.json");
+
+    const claudeCodeOut = runCli(["mcp-config", relativeProject, "--client", "claude-code"], {
+      cwd: outside,
+    });
+    expect(claudeCodeOut.status, claudeCodeOut.stderr).toBe(0);
+    expect(JSON.parse(claudeCodeOut.stdout).type).toBe("stdio");
 
     const badName = runCli(["mcp-config", relativeProject, "--name", "bad.name"], { cwd: outside });
     expect(badName.status).toBe(2);

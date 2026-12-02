@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mycuts.invalid/schemas/common.schema.json",
+  "title": "Common",
+  "description": "Shared definitions. The .invalid host is a reserved identifier and is never fetched.",
+  "$defs": {
+    "SchemaVersion": { "type": "string", "const": "0.1.0" },
+    "Semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "SemanticId": {
+      "description": "Stable semantic identifier. Array position is never identity.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$",
+      "maxLength": 120
+    },
+    "RecordId": {
+      "description": "Generated record identifier with a type prefix, for example rev_… or bld_….",
+      "type": "string",
+      "pattern": "^(prj|rev|bld|op)_[a-z0-9-]{8,64}$"
+    },
+    "Sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "UtcTimestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "LengthMm": { "type": "number", "minimum": 0 },
+    "PositiveLengthMm": { "type": "number", "exclusiveMinimum": 0 },
+    "UnknownLengthMm": {
+      "description": "A required unknown: null until measured. Never zero or a guessed default.",
+      "oneOf": [{ "$ref": "#/$defs/PositiveLengthMm" }, { "type": "null" }]
+    },
+    "VersionedRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version"],
+      "properties": {
+        "id": { "$ref": "#/$defs/SemanticId" },
+        "version": { "$ref": "#/$defs/Semver" }
+      }
+    },
+    "PinnedRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "sha256"],
+      "properties": {
+        "id": { "$ref": "#/$defs/SemanticId" },
+        "version": { "$ref": "#/$defs/Semver" },
+        "sha256": { "$ref": "#/$defs/Sha256" }
+      }
+    },
+    "QualificationStatus": {
+      "description": "Physical qualification. Software never sets anything but unqualified (ADR-012).",
+      "type": "string",
+      "enum": ["unqualified"]
+    },
+    "Transform": {
+      "description": "Rigid 4x4 transform, row-major, millimetres, from part-local to assembly coordinates.",
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 16,
+      "maxItems": 16
+    },
+    "Provenance": {
+      "description": "Where a value came from, in words a reviewer can check.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "note"],
+      "properties": {
+        "source": { "type": "string", "minLength": 1 },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

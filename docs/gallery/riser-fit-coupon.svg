@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800.8" height="636" viewBox="0 0 800.8 636" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#334155"/>
+    </marker>
+  </defs>
+  <rect width="800.8" height="636" fill="#f8fafc"/>
+  <rect x="20" y="16" width="760.8" height="68" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="36" y="42" font-size="16" font-weight="700" fill="#0f172a">fit-coupon-slot — CNC fit test coupon (mortise)</text>
+  <text x="36" y="64" font-size="12" fill="#475569">Qty: 1  ·  Size: 110 × 64 × 18 mm (nominal)  ·  Grain: unspecified  ·  Material: plywood.reference.nominal-18@0.1.0</text>
+  <rect x="20" y="94" width="760.8" height="450" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <g transform="translate(76,122) scale(5.625000)">
+    <path d="M 0.000 58.000 L 0.000 6.000 A 6.000 6.000 0 0 1 6.000 0.000 L 104.000 0.000 A 6.000 6.000 0 0 1 110.000 6.000 L 110.000 58.000 A 6.000 6.000 0 0 1 104.000 64.000 L 6.000 64.000 A 6.000 6.000 0 0 1 0.000 58.000 Z M 45.800 49.713 L 45.800 14.287 A 3.175 3.175 0 1 1 50.287 9.800 L 59.713 9.800 A 3.175 3.175 0 1 1 64.200 14.287 L 64.200 49.713 A 3.175 3.175 0 1 1 59.713 54.200 L 50.287 54.200 A 3.175 3.175 0 1 1 45.800 49.713 Z" fill="#f4e6cf" fill-rule="evenodd" stroke="#1e293b" stroke-width="0.356"/>
+    <path d="M 45.800 49.713 L 45.800 14.287 A 3.175 3.175 0 1 1 50.287 9.800 L 59.713 9.800 A 3.175 3.175 0 1 1 64.200 14.287 L 64.200 49.713 A 3.175 3.175 0 1 1 59.713 54.200 L 50.287 54.200 A 3.175 3.175 0 1 1 45.800 49.713 Z" fill="none" stroke="#2563eb" stroke-width="0.302"/>
+  </g>
+  <line x1="76" y1="488" x2="76" y2="516" stroke="#94a3b8" stroke-width="0.9"/>
+  <line x1="694.75" y1="488" x2="694.75" y2="516" stroke="#94a3b8" stroke-width="0.9"/>
+  <line x1="80" y1="508" x2="690.75" y2="508" stroke="#334155" stroke-width="1.2" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <rect x="341.375" y="498" width="88" height="20" rx="4" fill="#ffffff"/>
+  <text x="385.375" y="512" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">110 mm</text>
+  <line x1="700.75" y1="122" x2="728.75" y2="122" stroke="#94a3b8" stroke-width="0.9"/>
+  <line x1="700.75" y1="482" x2="728.75" y2="482" stroke="#94a3b8" stroke-width="0.9"/>
+  <line x1="720.75" y1="126" x2="720.75" y2="478" stroke="#334155" stroke-width="1.2" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="736.75" y="306" font-size="12" font-weight="700" fill="#0f172a">64 mm</text>
+  <rect x="20" y="558" width="760.8" height="64" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="36" y="580" font-size="11.5" font-weight="700" fill="#1e293b">CNC Operations (Face A view, finished size mm — no cutter compensation applied, ADR-016)</text>
+  <text x="40" y="600" font-size="11" fill="#334155">• 1× CUT-PROFILE-INSIDE (dogbone Ø6.35 mm)</text>
+</svg>

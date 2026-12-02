@@ -2,10 +2,32 @@
   "name": "@mycuts/cli",
   "version": "0.1.0",
   "private": true,
+  "description": "Local CLI for configuring, compiling, inspecting, viewing, exporting, and verifying CNC sheet-furniture packages.",
   "license": "Apache-2.0",
   "type": "module",
+  "keywords": [
+    "cnc",
+    "cad",
+    "furniture",
+    "dxf",
+    "step",
+    "mcp",
+    "woodworking",
+    "build123d"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mycuts/mycuts.git",
+    "directory": "apps/cli"
+  },
+  "engines": {
+    "node": ">=24.11.0 <25"
+  },
   "bin": {
     "mycuts": "./src/main.ts"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "dependencies": {
     "@mycuts/domain": "workspace:*",

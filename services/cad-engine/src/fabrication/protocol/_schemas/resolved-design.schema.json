@@ -1,0 +1,358 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mycuts.invalid/schemas/resolved-design.schema.json",
+  "title": "ResolvedDesign",
+  "description": "Parts, operations, joints, hardware, and assembly dependencies produced by a pinned compiler from one revision (SPEC §9.4).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "identity",
+    "template",
+    "qualification",
+    "units",
+    "coordinateSystem",
+    "parameters",
+    "parts",
+    "operations",
+    "joints",
+    "hardware",
+    "assemblyPlan",
+    "packingPlan",
+    "checks",
+    "provenance"
+  ],
+  "properties": {
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projectId", "revisionId", "buildId", "buildKey", "specSha256"],
+      "properties": {
+        "projectId": { "$ref": "common.schema.json#/$defs/RecordId" },
+        "revisionId": { "$ref": "common.schema.json#/$defs/RecordId" },
+        "buildId": { "$ref": "common.schema.json#/$defs/RecordId" },
+        "buildKey": { "$ref": "common.schema.json#/$defs/Sha256" },
+        "specSha256": { "$ref": "common.schema.json#/$defs/Sha256" }
+      }
+    },
+    "template": { "$ref": "common.schema.json#/$defs/PinnedRef" },
+    "qualification": { "$ref": "#/$defs/Qualification" },
+    "units": { "type": "string", "const": "mm" },
+    "coordinateSystem": { "type": "string", "const": "right-handed-z-up" },
+    "parameters": {
+      "description": "Every resolved and derived value, with where it came from.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/ResolvedParameter" }
+    },
+    "parts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Part" } },
+    "operations": { "type": "array", "items": { "$ref": "#/$defs/Operation" } },
+    "joints": { "type": "array", "items": { "$ref": "#/$defs/Joint" } },
+    "hardware": { "type": "array", "items": { "$ref": "#/$defs/HardwareLine" } },
+    "assemblyPlan": { "$ref": "assembly-plan.schema.json" },
+    "packingPlan": {
+      "description": "Deferred to the phase with a physical kit (SPEC §29.2).",
+      "type": "null"
+    },
+    "checks": { "type": "array", "items": { "$ref": "check-result.schema.json" } },
+    "provenance": { "$ref": "provenance.schema.json" }
+  },
+  "$defs": {
+    "Qualification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "orderable", "orderableParameterDomain", "statement"],
+      "properties": {
+        "status": { "$ref": "common.schema.json#/$defs/QualificationStatus" },
+        "orderable": { "type": "boolean", "const": false },
+        "orderableParameterDomain": {
+          "description": "Empty until physical evidence defines it (SPEC §4.3).",
+          "type": "object",
+          "maxProperties": 0
+        },
+        "statement": { "type": "string", "minLength": 1 }
+      }
+    },
+    "ResolvedParameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "unit", "basis", "note"],
+      "properties": {
+        "value": { "type": ["number", "string", "boolean", "null"] },
+        "unit": { "type": ["string", "null"] },
+        "basis": {
+          "type": "string",
+          "enum": ["specified", "template-default", "derived", "nominal", "measured", "unknown"]
+        },
+        "note": { "type": "string" }
+      }
+    },
+    "Part": {
+      "description": "A unique part definition; instances place it in the assembly. One file set per definition (SPEC §14.2).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "partId",
+        "name",
+        "role",
+        "process",
+        "material",
+        "nominalSizeMm",
+        "thicknessBasis",
+        "manufacturingFace",
+        "grainDirection",
+        "edgeTreatment",
+        "quantity",
+        "instances",
+        "geometry",
+        "files",
+        "massEstimate"
+      ],
+      "properties": {
+        "partId": { "$ref": "common.schema.json#/$defs/SemanticId" },
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "process": { "type": "string", "enum": ["sheet-cnc", "supplier-cut-stock"] },
+        "material": { "$ref": "common.schema.json#/$defs/VersionedRef" },
+        "nominalSizeMm": {
+          "description": "Part-local extents: length along x, width along y, thickness along z.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["length", "width", "thickness"],
+          "properties": {
+            "length": { "$ref": "common.schema.json#/$defs/PositiveLengthMm" },
+            "width": { "$ref": "common.schema.json#/$defs/PositiveLengthMm" },
+            "thickness": { "$ref": "common.schema.json#/$defs/PositiveLengthMm" }
+          }
+        },
+        "thicknessBasis": { "type": "string", "enum": ["nominal", "measured", "stock-section"] },
+        "manufacturingFace": {
+          "description": "Face A is part-local +z, face B is part-local z=0.",
+          "type": "string",
+          "enum": ["A", "B"]
+        },
+        "grainDirection": {
+          "description": "Null where the source design does not state one.",
+          "oneOf": [{ "type": "string", "enum": ["length", "width"] }, { "type": "null" }]
+        },
+        "edgeTreatment": {
+          "description": "Null while the finish is unselected.",
+          "type": ["string", "null"]
+        },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "instances": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["instanceId", "transform"],
+            "properties": {
+              "instanceId": { "$ref": "common.schema.json#/$defs/SemanticId" },
+              "transform": { "$ref": "common.schema.json#/$defs/Transform" }
+            }
+          }
+        },
+        "geometry": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["volumeMm3", "areaMm2", "boundingBoxMm", "geometryHash"],
+          "properties": {
+            "volumeMm3": { "type": "number", "exclusiveMinimum": 0 },
+            "areaMm2": { "type": "number", "exclusiveMinimum": 0 },
+            "boundingBoxMm": {
+              "type": "array",
+              "items": { "type": "number" },
+              "minItems": 6,
+              "maxItems": 6
+            },
+            "geometryHash": {
+              "description": "Hash of quantized semantic geometry, not of file bytes (SPEC §9.6).",
+              "$ref": "common.schema.json#/$defs/Sha256"
+            }
+          }
+        },
+        "files": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["step", "dxf"],
+          "properties": {
+            "step": { "type": "string" },
+            "dxf": { "type": ["string", "null"] },
+            "svg": { "type": ["string", "null"] },
+            "shaperSvg": { "type": ["string", "null"] }
+          }
+        },
+        "massEstimate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kg", "basis"],
+          "properties": {
+            "kg": { "type": ["number", "null"] },
+            "basis": { "type": "string" }
+          }
+        }
+      }
+    },
+    "Operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operationId",
+        "partId",
+        "type",
+        "face",
+        "through",
+        "depthMm",
+        "diameterMm",
+        "centerMm",
+        "dxfLayer",
+        "tolerance",
+        "source"
+      ],
+      "properties": {
+        "operationId": { "$ref": "common.schema.json#/$defs/SemanticId" },
+        "partId": { "$ref": "common.schema.json#/$defs/SemanticId" },
+        "type": { "type": "string", "enum": ["profile-cut", "profile-inside", "pocket", "drill"] },
+        "face": { "type": "string", "enum": ["A", "B"] },
+        "through": { "type": "boolean" },
+        "depthMm": {
+          "description": "Null for through operations.",
+          "oneOf": [{ "$ref": "common.schema.json#/$defs/PositiveLengthMm" }, { "type": "null" }]
+        },
+        "diameterMm": {
+          "oneOf": [{ "$ref": "common.schema.json#/$defs/PositiveLengthMm" }, { "type": "null" }]
+        },
+        "centerMm": {
+          "oneOf": [
+            { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            { "type": "null" }
+          ]
+        },
+        "sizeMm": {
+          "oneOf": [
+            { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            { "type": "null" }
+          ]
+        },
+        "dogboneDiameterMm": {
+          "oneOf": [{ "$ref": "common.schema.json#/$defs/PositiveLengthMm" }, { "type": "null" }]
+        },
+        "dxfLayer": { "type": "string" },
+        "tolerance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "note"],
+          "properties": {
+            "status": { "type": "string", "enum": ["unknown", "agreed"] },
+            "note": { "type": "string" }
+          }
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id"],
+          "properties": {
+            "kind": { "type": "string", "enum": ["outline", "template-feature", "joint"] },
+            "id": { "type": "string" }
+          }
+        }
+      }
+    },
+    "Joint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "jointId",
+        "module",
+        "partInstanceIds",
+        "matingDescription",
+        "fittings",
+        "fit",
+        "assemblyAction",
+        "qualification"
+      ],
+      "properties": {
+        "jointId": { "$ref": "common.schema.json#/$defs/SemanticId" },
+        "module": { "$ref": "common.schema.json#/$defs/VersionedRef" },
+        "partInstanceIds": { "type": "array", "minItems": 2, "items": { "type": "string" } },
+        "matingDescription": { "type": "string" },
+        "fittings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["hardwareId", "quantity", "placement", "positionsMm", "note"],
+            "properties": {
+              "hardwareId": { "$ref": "common.schema.json#/$defs/SemanticId" },
+              "quantity": { "oneOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }] },
+              "placement": {
+                "type": "string",
+                "enum": ["specified", "marked-at-assembly", "cnc-machined", "unknown"]
+              },
+              "positionsMm": {
+                "description": "Assembly-frame positions where the source specifies them.",
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": { "type": "number" },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "fit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "clearanceMm", "note"],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": ["butt-contact", "running-gap", "tab-and-slot", "threaded-insert"]
+            },
+            "clearanceMm": { "$ref": "common.schema.json#/$defs/LengthMm" },
+            "note": { "type": "string" }
+          }
+        },
+        "assemblyAction": { "type": "string" },
+        "qualification": { "$ref": "common.schema.json#/$defs/QualificationStatus" }
+      }
+    },
+    "HardwareLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hardwareId",
+        "profileVersion",
+        "description",
+        "requiredQuantity",
+        "quantityStatus",
+        "unit",
+        "suppliedState",
+        "selectionStatus",
+        "approvedSubstitutions",
+        "derivedFrom"
+      ],
+      "properties": {
+        "hardwareId": { "$ref": "common.schema.json#/$defs/SemanticId" },
+        "profileVersion": { "$ref": "common.schema.json#/$defs/Semver" },
+        "description": { "type": "string" },
+        "requiredQuantity": {
+          "oneOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
+        },
+        "quantityStatus": { "type": "string", "enum": ["known", "unknown"] },
+        "unit": { "type": "string", "enum": ["each", "set", "consumable"] },
+        "suppliedState": { "type": "string", "enum": ["loose", "installed"] },
+        "selectionStatus": {
+          "type": "string",
+          "enum": ["specified", "candidate-unverified", "unselected"]
+        },
+        "approvedSubstitutions": { "type": "array", "maxItems": 0 },
+        "derivedFrom": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

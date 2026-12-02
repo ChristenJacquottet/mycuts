@@ -12,6 +12,50 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
 
 ### Added
 
+- **Slotted CNC monitor riser template (`riser.monitor.v1@0.1.0`) with 2-piece CNC Fit Test Coupon:**
+  Compact single-sheet CNC plywood monitor riser/desk shelf (`450–1200 mm` wide, configurable
+  `cutterDiameterMm`, `--measured-thickness-mm`, optional center divider & rear cable notch) built
+  with real CNC dogbone tab-and-slot joinery (`joint.tab-and-slot-dogbone@0.1.0`, [ADR-021](docs/adr/ADR-021-tab-and-slot-dogbone-joint.md)),
+  including a 2-piece scrap fit coupon (`fit-coupon-slot` + `fit-coupon-tab`) and genuinely passing
+  `assembly.no-customer-drilling` (while `desk.plywood.fixed.v1` stays intact as the failing control).
+- **Maker-ready 2D CNC outputs:** Deterministic MaxRects 2D plywood nesting estimator
+  (`drawings/sheet-estimate.svg`, stamped estimate-only per ADR-008), dimensioned per-part
+  inspection SVGs (`drawings/<part>.svg`), and experimental 1:1 mm Shaper Origin color-coded SVGs
+  (`drawings/shaper/<part>.svg`).
+- **Interactive zero-backend 3D & package viewer (`preview/part-map.json`, `preview/viewer.html`, `mycuts view`):**
+  Self-contained zero-CDN binary glTF 2.0 WebGL viewer with 0%–100% exploded view, click-to-inspect
+  dimensions/DXF layers/2D SVGs, 2D sheet-nesting tab, BOM/hardware tables, check badges, strict
+  XSS escaping, and loopback-only HTTP server (`mycuts view <project-or-package> [--port 8731]`).
+- **Multi-client MCP config & explicit setup:** `mycuts mcp-config` now supports `--client cursor`,
+  `--client claude-desktop`, `--client claude-code` (alias), and `--portable`; added explicit
+  `mycuts setup [--check]` command, compiled JS build (`pnpm run build`), standalone Python wheel
+  schema bundling (`mycuts-cad-engine` entrypoint), `Dockerfile`, `CONTRIBUTING.md`, `SECURITY.md`,
+  verbatim `LICENSE-HARDWARE` (`CERN-OHL-P-2.0`), rendered gallery (`docs/gallery/`), and a 3-OS
+  GitHub Actions CI matrix (`ubuntu-latest`, `macos-14`, `windows-latest`).
+
+### Changed
+
+- **DXF convention `mycuts.dxf-operations@0.2.0` (ADR-016):** Added `CUT-PROFILE-INSIDE` and
+  `CUT-POCKET-INSIDE-Z<depth>-FACE-<A|B>` layers with full coordinate & bounding-box reconciliation
+  in `verify_dxf` plus 3D B-rep void probing in `verify_step`, while maintaining backward-compatible
+  verification for legacy `0.1.0` packages.
+- **Standalone Python verification:** `python -m fabrication verify` now validates `manifest.json`
+  file SHA-256 hashes, unlisted/missing files, schema validity, provenance, and qualification
+  consistency in addition to STEP/DXF/GLB/tables/drawings round-trips.
+
+### Security
+
+- Hardened export and MCP package containment (`resolveContainedSubdir` / `projectSubdir`) with
+  `fs.realpathSync` nearest-ancestor resolution to block symlink and Windows directory junction
+  escapes (for both existing targets and not-yet-created leaves).
+- Implemented RFC-compliant TOML v1.0 basic-string escaping in `apps/cli/src/mcp-config.ts`
+  (escaping C0 control characters and DEL `U+007F`, rejecting lone UTF-16 surrogates) and absolute
+  path resolution for forwarded `MYCUTS_PYTHON` / `MYCUTS_CAD_ENGINE` environment variables.
+- Scrubbed internal workstation paths and trial labels from repository documentation and added a
+  repository-wide public-hygiene regression test.
+
+### Earlier Phase 1 additions
+
 - `mycuts mcp-config <dir> [--client json|claude|codex] [--name <name>]` generates platform-resolved
   stdio MCP configuration with absolute Node 24, entrypoint, and project paths (escaping Windows
   backslashes and spaces, forwarding `MYCUTS_PYTHON` / `MYCUTS_CAD_ENGINE` when set), ready to pipe

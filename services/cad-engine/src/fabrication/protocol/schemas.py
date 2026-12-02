@@ -16,6 +16,9 @@ def schema_dir() -> Path:
     override = os.environ.get("MYCUTS_SCHEMA_DIR")
     if override:
         return Path(override)
+    bundled = Path(__file__).resolve().parent / "_schemas"
+    if bundled.is_dir() and any(bundled.glob("*.schema.json")):
+        return bundled
     return Path(__file__).resolve().parents[5] / "packages" / "design-schema" / "schemas"
 
 

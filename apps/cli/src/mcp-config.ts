@@ -4,7 +4,13 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export type McpClientFormat = "json" | "claude" | "codex";
+export type McpClientFormat =
+  | "json"
+  | "claude"
+  | "claude-code"
+  | "claude-desktop"
+  | "cursor"
+  | "codex";
 
 export interface McpServerConfig {
   type: "stdio";
@@ -18,6 +24,7 @@ export interface McpConfigResult {
   serverName: string;
   projectDir: string;
   entry: string;
+  targetPathHint?: string;
   server: McpServerConfig;
   mcpServers: Record<string, Omit<McpServerConfig, "type">>;
   toml: string;
@@ -124,6 +131,21 @@ function formatCodexToml(serverName: string, server: McpServerConfig): string {
   return lines.join("\n");
 }
 
+function targetPathHint(client: McpClientFormat): string | undefined {
+  switch (client) {
+    case "cursor":
+      return ".cursor/mcp.json";
+    case "claude-desktop":
+      return process.platform === "win32"
+        ? "%APPDATA%\\Claude\\claude_desktop_config.json"
+        : "~/Library/Application Support/Claude/claude_desktop_config.json";
+    case "codex":
+      return "~/.codex/config.toml";
+    default:
+      return undefined;
+  }
+}
+
 export function buildMcpConfig(dir: string, options: BuildMcpConfigOptions = {}): McpConfigResult {
   const client = options.client ?? "json";
   const serverName = options.serverName ?? DEFAULT_MCP_SERVER_NAME;
@@ -143,11 +165,13 @@ export function buildMcpConfig(dir: string, options: BuildMcpConfigOptions = {})
     ...(env ? { env } : {}),
   };
   const server: McpServerConfig = { type: "stdio", ...base };
+  const hint = targetPathHint(client);
   return {
     client,
     serverName,
     projectDir,
     entry,
+    ...(hint ? { targetPathHint: hint } : {}),
     server,
     mcpServers: { [serverName]: base },
     toml: formatCodexToml(serverName, server),
@@ -157,8 +181,11 @@ export function buildMcpConfig(dir: string, options: BuildMcpConfigOptions = {})
 export function formatMcpConfig(config: McpConfigResult): string {
   switch (config.client) {
     case "json":
+    case "cursor":
+    case "claude-desktop":
       return JSON.stringify({ mcpServers: config.mcpServers }, null, 2);
     case "claude":
+    case "claude-code":
       return JSON.stringify(config.server, null, 2);
     case "codex":
       return config.toml;

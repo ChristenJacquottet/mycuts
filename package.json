@@ -8,6 +8,7 @@
     "node": ">=24.11.0 <25"
   },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "cli": "node apps/cli/src/main.ts",
     "mcp": "node apps/mcp/src/main.ts"
   },

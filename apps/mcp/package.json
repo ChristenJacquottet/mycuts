@@ -2,10 +2,33 @@
   "name": "@mycuts/mcp",
   "version": "0.1.0",
   "private": true,
+  "description": "Local stdio MCP server exposing parametric CNC furniture design, CAD compilation, and tamper-evident package verification tools.",
   "license": "Apache-2.0",
   "type": "module",
+  "keywords": [
+    "mcp",
+    "cnc",
+    "cad",
+    "furniture",
+    "dxf",
+    "step",
+    "build123d",
+    "claude",
+    "cursor"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mycuts/mycuts.git",
+    "directory": "apps/mcp"
+  },
+  "engines": {
+    "node": ">=24.11.0 <25"
+  },
   "bin": {
     "mycuts-mcp": "./src/main.ts"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

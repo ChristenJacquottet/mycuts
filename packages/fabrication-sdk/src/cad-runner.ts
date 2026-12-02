@@ -2,6 +2,7 @@
 // (SPEC §11.4, local mode). Requests travel as files, results as one JSON line on stdout; the
 // engine's stderr is captured so a caller's own stdout (an MCP stream) stays clean.
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -46,8 +47,10 @@ interface RawResult {
 }
 
 export class LocalCadCompiler implements CadCompiler {
-  private readonly engineDir: string;
-  private readonly python: string;
+  readonly engineDir: string;
+  private readonly python: string | null;
+  private readonly command: string;
+  private readonly baseArgs: string[];
   private readonly timeoutMs: number;
   private description: Promise<CompilerDescription> | null = null;
 
@@ -55,14 +58,30 @@ export class LocalCadCompiler implements CadCompiler {
     this.engineDir = resolve(
       options.engineDir ?? process.env.MYCUTS_CAD_ENGINE ?? defaultEngineDir,
     );
-    this.python = options.python ?? process.env.MYCUTS_PYTHON ?? defaultPython(this.engineDir);
+    const explicitPython = options.python ?? process.env.MYCUTS_PYTHON;
+    const venvPython = defaultPython(this.engineDir);
+    if (explicitPython) {
+      this.python = explicitPython;
+      this.command = explicitPython;
+      this.baseArgs = ["-m", "fabrication"];
+    } else if (existsSync(venvPython)) {
+      this.python = venvPython;
+      this.command = venvPython;
+      this.baseArgs = ["-m", "fabrication"];
+    } else {
+      // Fallback to a pre-installed `mycuts-cad-engine` wheel entrypoint on PATH.
+      // Never auto-download wheels implicitly during MCP tool calls; run `mycuts setup` explicitly.
+      this.python = null;
+      this.command = "mycuts-cad-engine";
+      this.baseArgs = [];
+    }
     this.timeoutMs = options.timeoutMs ?? 300_000;
   }
 
   private run(args: string[]): Promise<{ code: number; result: RawResult }> {
     return new Promise((done, fail) => {
-      const child = spawn(this.python, ["-m", "fabrication", ...args], {
-        cwd: this.engineDir,
+      const child = spawn(this.command, [...this.baseArgs, ...args], {
+        cwd: existsSync(this.engineDir) ? this.engineDir : process.cwd(),
         // A fixed hash seed keeps set iteration, and so output bytes, stable between runs.
         env: { ...process.env, PYTHONHASHSEED: "0", PYTHONDONTWRITEBYTECODE: "1" },
         stdio: ["ignore", "pipe", "pipe"],
@@ -78,12 +97,13 @@ export class LocalCadCompiler implements CadCompiler {
       const timer = setTimeout(() => child.kill("SIGKILL"), this.timeoutMs);
       child.on("error", (error: NodeJS.ErrnoException) => {
         clearTimeout(timer);
+        const hint = this.python
+          ? `The CAD engine's Python was not found at ${this.python}. Run \`mycuts setup\` (or \`just setup\`, or set MYCUTS_PYTHON).`
+          : "The CAD engine is not installed locally and `mycuts-cad-engine` is not on PATH. Run `mycuts setup` (or `just setup`, or install the wheel with `uv tool install`).";
         fail(
           new DomainError(
             "COMPILER_UNAVAILABLE",
-            error.code === "ENOENT"
-              ? `The CAD engine's Python was not found at ${this.python}. Run \`just setup\` (or set MYCUTS_PYTHON).`
-              : `The CAD engine could not start: ${error.message}`,
+            error.code === "ENOENT" ? hint : `The CAD engine could not start: ${error.message}`,
           ),
         );
       });

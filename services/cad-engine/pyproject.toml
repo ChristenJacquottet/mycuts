@@ -1,9 +1,19 @@
 [project]
 name = "mycuts-cad-engine"
 version = "0.1.0"
-description = "mycuts CAD compiler: resolves a design revision into geometry, checks, and a manufacturing package."
+description = "mycuts CAD compiler: resolves a design revision into verified B-rep STEP, layered CNC DXF, GLB, drawings, nesting estimates, and manufacturing packages."
+readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.12,<3.13"
+keywords = ["cad", "cnc", "build123d", "opencascade", "dxf", "step", "furniture", "woodworking"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Manufacturing",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+]
 dependencies = [
     "build123d==0.13.0",
     "cadquery-ocp-novtk==8.0.1.1.0",
@@ -11,6 +21,14 @@ dependencies = [
     "jsonschema==4.26.0",
     "trimesh==5.2.0",
 ]
+
+[project.scripts]
+mycuts-cad-engine = "fabrication.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/mycuts/mycuts"
+Repository = "https://github.com/mycuts/mycuts"
+Issues = "https://github.com/mycuts/mycuts/issues"
 
 [dependency-groups]
 dev = [

@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mycuts.invalid/schemas/design-spec.schema.json",
+  "title": "DesignSpec",
+  "description": "Explicit template selection and complete parameter configuration (SPEC §9.1, §9.3). Client-editable. Ownership, revision IDs, review status, and orderability are server-owned and cannot appear here. Template-specific parameters are validated a second time against the template manifest's parameterSchema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "template",
+    "units",
+    "coordinateSystem",
+    "parameters",
+    "materialSelection",
+    "finishSelection",
+    "accessories",
+    "equipment",
+    "requirements"
+  ],
+  "properties": {
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+    "template": { "$ref": "common.schema.json#/$defs/VersionedRef" },
+    "units": { "type": "string", "const": "mm" },
+    "coordinateSystem": { "type": "string", "const": "right-handed-z-up" },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Template parameters; the template manifest's parameterSchema is authoritative."
+    },
+    "materialSelection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profileId", "profileVersion", "stockThicknessMeasuredMm", "stockBatchId"],
+      "properties": {
+        "profileId": { "$ref": "common.schema.json#/$defs/SemanticId" },
+        "profileVersion": { "$ref": "common.schema.json#/$defs/Semver" },
+        "stockThicknessMeasuredMm": {
+          "description": "Measured thickness of the actual stock. Null until someone measures it.",
+          "$ref": "common.schema.json#/$defs/UnknownLengthMm"
+        },
+        "stockBatchId": { "type": ["string", "null"], "maxLength": 120 }
+      }
+    },
+    "finishSelection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profileId", "version"],
+      "properties": {
+        "profileId": { "$ref": "common.schema.json#/$defs/SemanticId" },
+        "version": { "$ref": "common.schema.json#/$defs/Semver" }
+      }
+    },
+    "accessories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["accessoryId", "interface"],
+        "properties": {
+          "accessoryId": { "$ref": "common.schema.json#/$defs/SemanticId" },
+          "interface": { "$ref": "common.schema.json#/$defs/VersionedRef" }
+        }
+      }
+    },
+    "equipment": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["equipmentId", "kind", "widthMm", "depthMm", "heightMm", "massKg"],
+        "properties": {
+          "equipmentId": { "$ref": "common.schema.json#/$defs/SemanticId" },
+          "kind": { "type": "string", "enum": ["monitor", "keyboard", "computer", "other"] },
+          "widthMm": { "$ref": "common.schema.json#/$defs/UnknownLengthMm" },
+          "depthMm": { "$ref": "common.schema.json#/$defs/UnknownLengthMm" },
+          "heightMm": { "$ref": "common.schema.json#/$defs/UnknownLengthMm" },
+          "massKg": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "type": "null" }] }
+        }
+      }
+    },
+    "requirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["loadCaseSetId", "assemblyToolPreference", "maximumPackagedPartLengthMm"],
+      "properties": {
+        "loadCaseSetId": { "type": ["string", "null"] },
+        "assemblyToolPreference": { "type": "string", "enum": ["minimal", "standard"] },
+        "maximumPackagedPartLengthMm": { "$ref": "common.schema.json#/$defs/UnknownLengthMm" }
+      }
+    }
+  }
+}

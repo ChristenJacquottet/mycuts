@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mycuts.invalid/schemas/template-manifest.schema.json",
+  "title": "TemplateManifest",
+  "description": "Versioned template metadata (SPEC §10.3). The Python implementation is trusted code tied to this version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "version",
+    "name",
+    "summary",
+    "license",
+    "author",
+    "implementation",
+    "qualification",
+    "parameterSchema",
+    "parameterDefaults",
+    "parameterProvenance",
+    "compatibleMaterials",
+    "finishes",
+    "hardware",
+    "jointModules",
+    "requiredOperations",
+    "specialTooling",
+    "fixtures",
+    "requiredUnknowns",
+    "reviewConditions",
+    "knownLimitations",
+    "source"
+  ],
+  "properties": {
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+    "id": { "$ref": "common.schema.json#/$defs/SemanticId" },
+    "version": { "$ref": "common.schema.json#/$defs/Semver" },
+    "name": { "type": "string" },
+    "summary": { "type": "string" },
+    "license": {
+      "description": "License of the template's design assets; null while unresolved (SPEC §24.3).",
+      "type": ["string", "null"]
+    },
+    "author": { "type": "string" },
+    "implementation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engine", "module", "version"],
+      "properties": {
+        "engine": { "type": "string", "const": "mycuts-cad-engine" },
+        "module": { "type": "string" },
+        "version": { "$ref": "common.schema.json#/$defs/Semver" }
+      }
+    },
+    "qualification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "orderableParameterDomain", "evidence", "testedEnvelope"],
+      "properties": {
+        "status": { "$ref": "common.schema.json#/$defs/QualificationStatus" },
+        "orderableParameterDomain": { "type": "object", "maxProperties": 0 },
+        "evidence": { "type": "array", "maxItems": 0 },
+        "testedEnvelope": { "type": "null" }
+      }
+    },
+    "parameterSchema": {
+      "description": "JSON Schema for DesignSpec.parameters. Its bounds are the generation domain, not an orderable or qualified one.",
+      "type": "object",
+      "additionalProperties": true
+    },
+    "parameterDefaults": { "type": "object", "additionalProperties": true },
+    "parameterProvenance": {
+      "type": "object",
+      "additionalProperties": { "$ref": "common.schema.json#/$defs/Provenance" }
+    },
+    "compatibleMaterials": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "common.schema.json#/$defs/VersionedRef" }
+    },
+    "finishes": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/VersionedRef" } },
+    "hardware": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/VersionedRef" }
+    },
+    "jointModules": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "common.schema.json#/$defs/VersionedRef" }
+    },
+    "requiredOperations": { "type": "array", "items": { "type": "string" } },
+    "specialTooling": { "type": "array", "items": { "type": "string" } },
+    "fixtures": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["accepted", "rejected"],
+      "properties": {
+        "accepted": { "type": "array", "items": { "type": "string" } },
+        "rejected": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "requiredUnknowns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["unknownId", "description", "resolvedBy"],
+        "properties": {
+          "unknownId": { "$ref": "common.schema.json#/$defs/SemanticId" },
+          "description": { "type": "string" },
+          "resolvedBy": { "type": "string" }
+        }
+      }
+    },
+    "reviewConditions": { "type": "array", "items": { "type": "string" } },
+    "knownLimitations": { "type": "array", "items": { "type": "string" } },
+    "source": { "$ref": "common.schema.json#/$defs/Provenance" }
+  }
+}

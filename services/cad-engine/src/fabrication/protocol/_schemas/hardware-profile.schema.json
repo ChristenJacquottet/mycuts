@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mycuts.invalid/schemas/hardware-profile.schema.json",
+  "title": "HardwareProfile",
+  "description": "Engineering specification for one hardware item (SPEC §10.2). Retailer SKUs, prices, and availability are separate sourcing records and never appear here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "version",
+    "name",
+    "kind",
+    "selectionStatus",
+    "specification",
+    "unit",
+    "suppliedState",
+    "requiredTools",
+    "engagement",
+    "approvedAlternatives",
+    "provenance"
+  ],
+  "properties": {
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+    "id": { "$ref": "common.schema.json#/$defs/SemanticId" },
+    "version": { "$ref": "common.schema.json#/$defs/Semver" },
+    "name": { "type": "string" },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "bracket",
+        "screw",
+        "adhesive",
+        "grommet",
+        "frame-fastener",
+        "threaded-insert",
+        "bolt"
+      ]
+    },
+    "selectionStatus": {
+      "description": "specified: an exact part is chosen. candidate-unverified: a named candidate whose fit is unchecked. unselected: no product chosen.",
+      "type": "string",
+      "enum": ["specified", "candidate-unverified", "unselected"]
+    },
+    "specification": {
+      "type": "object",
+      "description": "Known engineering facts; unknown facts are null, never guessed.",
+      "additionalProperties": { "type": ["string", "number", "null"] }
+    },
+    "unit": { "type": "string", "enum": ["each", "set", "consumable"] },
+    "suppliedState": { "type": "string", "enum": ["loose", "installed"] },
+    "requiredTools": { "type": "array", "items": { "type": "string" } },
+    "engagement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "note"],
+      "properties": {
+        "status": { "type": "string", "enum": ["unverified", "verified"] },
+        "note": { "type": "string" }
+      }
+    },
+    "approvedAlternatives": { "type": "array", "maxItems": 0 },
+    "provenance": { "$ref": "common.schema.json#/$defs/Provenance" }
+  }
+}

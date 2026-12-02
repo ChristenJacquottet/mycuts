@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mycuts.invalid/schemas/check-result.schema.json",
+  "title": "CheckResult",
+  "description": "One structured check result (SPEC §12.2). Statuses are never flattened into one badge, and a software pass is never evidence of structural safety (ADR-012).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "checkId",
+    "ruleVersion",
+    "layer",
+    "status",
+    "severity",
+    "scope",
+    "affectedIds",
+    "observed",
+    "expected",
+    "evidenceRef",
+    "explanation",
+    "blocksGates"
+  ],
+  "properties": {
+    "checkId": { "$ref": "common.schema.json#/$defs/SemanticId" },
+    "ruleVersion": { "$ref": "common.schema.json#/$defs/Semver" },
+    "layer": {
+      "description": "Validation layer from SPEC §12.1.",
+      "type": "string",
+      "enum": [
+        "schema",
+        "parametric",
+        "geometry",
+        "machining",
+        "fit",
+        "assembly",
+        "structural",
+        "physical",
+        "supplier",
+        "export"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["pass", "fail", "unknown", "not_applicable", "review_required"]
+    },
+    "severity": { "type": "string", "enum": ["info", "warning", "error", "blocker"] },
+    "scope": {
+      "type": "string",
+      "enum": ["configuration", "part", "operation", "joint", "hardware", "assembly", "artifact"]
+    },
+    "affectedIds": { "type": "array", "items": { "type": "string" } },
+    "observed": {
+      "description": "Observed value where one exists; null when unknown or not applicable.",
+      "type": ["number", "string", "boolean", "null"]
+    },
+    "expected": { "type": "string" },
+    "evidenceRef": { "type": ["string", "null"] },
+    "explanation": { "type": "string", "minLength": 1 },
+    "blocksGates": {
+      "description": "Gates this result blocks while it is not pass: manufacturing, order, or none.",
+      "type": "array",
+      "items": { "type": "string", "enum": ["manufacturing", "order"] },
+      "uniqueItems": true
+    }
+  }
+}

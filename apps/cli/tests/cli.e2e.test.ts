@@ -3,7 +3,7 @@
 // TypeScript verifier and the Python engine (SPEC §29.3).
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -198,5 +198,71 @@ describe("CLI workflow", () => {
     const out = run("export", dir, "--output", join(work, "unbuilt"));
     expect(out.code).toBe(1);
     expect(out.stderr).toContain("NO_SUCCESSFUL_BUILD");
+  });
+
+  it("builds, exports, and verifies riser.monitor.v1 with dogbone joinery, fit coupon, and 0.1.0 compat", () => {
+    const riserDir = join(work, "riser");
+    json("init", riserDir, "--template", "riser.monitor.v1");
+    json("configure", riserDir, "--measured-thickness-mm", "17.6", "--cutter-diameter-mm", "6");
+    const built = json("build", riserDir);
+    expect(built.build.state).toBe("succeeded");
+
+    const validation = json("validate", riserDir);
+    expect(
+      validation.checks.find((c: any) => c.checkId === "assembly.no-customer-drilling").status,
+    ).toBe("pass");
+    expect(validation.checks.find((c: any) => c.checkId === "geometry.no-overlap").observed).toBe(
+      0,
+    );
+
+    const riserPkg = join(work, "riser-pkg");
+    const exported = json("export", riserDir, "--output", riserPkg);
+    expect(exported.qualification).toBe("unqualified");
+    const verified = json("verify", riserPkg);
+    expect(verified.checks.every((c: any) => c.status === "pass")).toBe(true);
+    expect(readFileSync(join(riserPkg, "drawings", "sheet-estimate.svg"), "utf8")).toContain(
+      "Nesting estimate only",
+    );
+    expect(readFileSync(join(riserPkg, "preview", "viewer.html"), "utf8")).toContain(
+      "NOT ORDERABLE",
+    );
+
+    // Backward-compatibility check: a strict legacy 0.1.0 package without drawings/viewer
+    // passes BOTH TypeScript verifyPackageDir (`mycuts verify`) and Python `fabrication verify`.
+    const legacyDir = join(work, "legacy-fixed-010");
+    json("init", legacyDir, "--template", "desk.plywood.fixed.v1");
+    json("build", legacyDir);
+    const legacyPkg = join(work, "legacy-pkg-010");
+    json("export", legacyDir, "--output", legacyPkg);
+
+    rmSync(join(legacyPkg, "drawings"), { recursive: true, force: true });
+    rmSync(join(legacyPkg, "preview", "part-map.json"), { force: true });
+    rmSync(join(legacyPkg, "preview", "viewer.html"), { force: true });
+    const res = readJson(join(legacyPkg, "resolved-design.json"));
+    const prov = readJson(join(legacyPkg, "provenance.json"));
+    res.provenance.exportSettings.dxfConvention.version = "0.1.0";
+    prov.exportSettings.dxfConvention.version = "0.1.0";
+    for (const p of res.parts) {
+      delete p.files.svg;
+      delete p.files.shaperSvg;
+    }
+    writeFileSync(join(legacyPkg, "resolved-design.json"), `${JSON.stringify(res, null, 2)}\n`);
+    writeFileSync(join(legacyPkg, "provenance.json"), `${JSON.stringify(prov, null, 2)}\n`);
+    const manifest = readJson(join(legacyPkg, "manifest.json"));
+    manifest.artifacts = manifest.artifacts.filter(
+      (a: any) =>
+        !a.path.startsWith("drawings/") &&
+        a.path !== "preview/part-map.json" &&
+        a.path !== "preview/viewer.html",
+    );
+    for (const a of manifest.artifacts) {
+      const bytes = readFileSync(join(legacyPkg, a.path));
+      a.bytes = bytes.byteLength;
+      a.sha256 = createHash("sha256").update(bytes).digest("hex");
+    }
+    writeFileSync(join(legacyPkg, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+
+    const legacyVerified = json("verify", legacyPkg);
+    expect(legacyVerified.checks.every((c: any) => c.status === "pass")).toBe(true);
   });
 });

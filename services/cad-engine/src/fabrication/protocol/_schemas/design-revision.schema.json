@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mycuts.invalid/schemas/design-revision.schema.json",
+  "title": "DesignRevision",
+  "description": "Immutable snapshot of a DesignSpec (SPEC §9.5, ADR-006). Written once; edits create a new revision with a parent link.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "projectId",
+    "revisionId",
+    "parentRevisionId",
+    "revisionNumber",
+    "operationId",
+    "createdAt",
+    "specSha256",
+    "spec"
+  ],
+  "properties": {
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+    "projectId": { "$ref": "common.schema.json#/$defs/RecordId" },
+    "revisionId": { "$ref": "common.schema.json#/$defs/RecordId" },
+    "parentRevisionId": {
+      "oneOf": [{ "$ref": "common.schema.json#/$defs/RecordId" }, { "type": "null" }]
+    },
+    "revisionNumber": { "type": "integer", "minimum": 1 },
+    "operationId": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "createdAt": { "$ref": "common.schema.json#/$defs/UtcTimestamp" },
+    "specSha256": {
+      "description": "SHA-256 of the canonical serialization of spec (ADR-020).",
+      "$ref": "common.schema.json#/$defs/Sha256"
+    },
+    "spec": { "$ref": "design-spec.schema.json" }
+  }
+}

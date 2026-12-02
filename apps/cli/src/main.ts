@@ -1,8 +1,15 @@
 #!/usr/bin/env node
 // mycuts CLI: adapts arguments to the local SDK and prints results. No domain rules live here.
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { DomainError, type SpecChanges } from "@mycuts/domain";
-import { LocalProject, templates, verifyPackageDir } from "@mycuts/fabrication-sdk";
+import {
+  LocalCadCompiler,
+  LocalProject,
+  templates,
+  verifyPackageDir,
+} from "@mycuts/fabrication-sdk";
 import {
   formatBuild,
   formatDesign,
@@ -37,9 +44,10 @@ Usage:
   mycuts job <dir> <build-id>                      Show one build record
   mycuts export <dir> --output <dir>               Write the manufacturing package
   mycuts verify <package-dir> [--hashes-only]      Re-check hashes, schemas, and geometry/tables
+  mycuts setup [--check]                           Verify or sync the local Python CAD engine
   mycuts view <project-or-package> [--port 8731] [--no-open]
                                                    Serve the interactive 3D & package viewer locally
-  mycuts mcp-config <dir> [--client json|claude|codex] [--name <name>] [--portable]
+  mycuts mcp-config <dir> [--client json|claude|claude-code|claude-desktop|cursor|codex] [--name <name>] [--portable]
                                                    Emit stdio MCP config with resolved paths
 
 Edits:
@@ -76,6 +84,7 @@ const options = {
   name: { type: "string" },
   port: { type: "string" },
   "no-open": { type: "boolean", default: false },
+  check: { type: "boolean", default: false },
   portable: { type: "boolean", default: false },
   "hashes-only": { type: "boolean", default: false },
   json: { type: "boolean", default: false },
@@ -295,10 +304,78 @@ async function run(argv: string[], print: Printer): Promise<number> {
       });
       return 0;
     }
+    case "setup": {
+      const cad = new LocalCadCompiler();
+      const checkCad = async () => {
+        try {
+          const info = await cad.describe();
+          return { ok: true as const, info };
+        } catch (error) {
+          return { ok: false as const, error };
+        }
+      };
+      let state = await checkCad();
+      if (!state.ok && !values.check && existsSync(cad.engineDir)) {
+        print.progress(
+          `Setting up the Python CAD engine in ${cad.engineDir} via \`uv sync --frozen\`...`,
+        );
+        const synced = spawnSync("uv", ["sync", "--directory", cad.engineDir, "--frozen"], {
+          stdio: "inherit",
+        });
+        if (synced.status !== 0) {
+          throw new DomainError(
+            "COMPILER_UNAVAILABLE",
+            "`uv sync` failed while setting up the CAD engine. Ensure `uv` is installed (https://docs.astral.sh/uv/) or run `just setup`.",
+          );
+        }
+        state = await checkCad();
+      }
+      if (!state.ok) {
+        if (values.check) {
+          const msg = state.error instanceof Error ? state.error.message : String(state.error);
+          print.result(
+            { ok: false, node: process.version, engineDir: cad.engineDir, message: msg },
+            () => `CAD engine not ready (Node ${process.version}):\n  ${msg}`,
+          );
+          return 1;
+        }
+        throw state.error;
+      }
+      const payload = {
+        ok: true,
+        node: process.version,
+        engineDir: cad.engineDir,
+        toolchain: state.info.toolchain,
+        ruleSetVersion: state.info.ruleSetVersion,
+      };
+      print.result(payload, () => {
+        const tc = state.info.toolchain as {
+          compilerVersion?: string;
+          python?: string;
+          packages?: Record<string, string>;
+        };
+        return [
+          `mycuts local environment is ready:`,
+          `  Node.js ${process.version}`,
+          `  mycuts-cad-engine ${tc.compilerVersion ?? "unknown"} (Python ${tc.python ?? "unknown"}, build123d ${tc.packages?.build123d ?? "unknown"})`,
+        ].join("\n");
+      });
+      return 0;
+    }
     case "mcp-config": {
+      const allowedClients = new Set<McpClientFormat>([
+        "json",
+        "claude",
+        "claude-code",
+        "claude-desktop",
+        "cursor",
+        "codex",
+      ]);
       const rawClient = values.client ?? "json";
-      if (rawClient !== "json" && rawClient !== "claude" && rawClient !== "codex") {
-        throw new UsageError(`--client must be json, claude, or codex, got "${rawClient}"`);
+      if (!allowedClients.has(rawClient as McpClientFormat)) {
+        throw new UsageError(
+          `--client must be json, claude, claude-code, claude-desktop, cursor, or codex, got "${rawClient}"`,
+        );
       }
       const serverName = values.name ?? DEFAULT_MCP_SERVER_NAME;
       if (!MCP_SERVER_NAME_RE.test(serverName)) {

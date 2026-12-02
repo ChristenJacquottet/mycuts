@@ -8,5 +8,7 @@ __pycache__/
 coverage/
 # Build output from local runs. Committed fixtures live under fixtures/ and packages/*/fixtures.
 /out/
+/dist/
+services/cad-engine/dist/
 /examples/**/builds/
 .DS_Store

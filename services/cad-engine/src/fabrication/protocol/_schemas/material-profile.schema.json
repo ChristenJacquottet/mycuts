@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mycuts.invalid/schemas/material-profile.schema.json",
+  "title": "MaterialProfile",
+  "description": "Versioned material facts (SPEC §10.1). Mechanical properties are never inferred from a marketing label; unknowns stay null.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "version",
+    "name",
+    "category",
+    "grade",
+    "supplierReference",
+    "form",
+    "nominalThicknessMm",
+    "measuredThickness",
+    "stockSizeMm",
+    "density",
+    "grainRestrictions",
+    "supportedOperations",
+    "provenance"
+  ],
+  "properties": {
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/SchemaVersion" },
+    "id": { "$ref": "common.schema.json#/$defs/SemanticId" },
+    "version": { "$ref": "common.schema.json#/$defs/Semver" },
+    "name": { "type": "string" },
+    "category": { "type": "string", "enum": ["plywood", "solid-wood"] },
+    "grade": { "type": ["string", "null"] },
+    "supplierReference": { "type": ["string", "null"] },
+    "form": { "type": "string", "enum": ["sheet", "linear-stock"] },
+    "nominalThicknessMm": { "$ref": "common.schema.json#/$defs/PositiveLengthMm" },
+    "measuredThickness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "acceptedRangeMm", "note"],
+      "properties": {
+        "status": { "type": "string", "enum": ["unmeasured"] },
+        "acceptedRangeMm": { "type": "null" },
+        "note": { "type": "string" }
+      }
+    },
+    "stockSizeMm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["length", "width", "basis"],
+      "properties": {
+        "length": { "$ref": "common.schema.json#/$defs/UnknownLengthMm" },
+        "width": { "$ref": "common.schema.json#/$defs/UnknownLengthMm" },
+        "basis": { "type": "string" }
+      }
+    },
+    "density": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kgPerM3", "basis"],
+      "properties": {
+        "kgPerM3": { "type": ["number", "null"] },
+        "basis": { "type": "string" }
+      }
+    },
+    "grainRestrictions": { "type": "string" },
+    "supportedOperations": { "type": "array", "items": { "type": "string" } },
+    "provenance": { "$ref": "common.schema.json#/$defs/Provenance" }
+  }
+}
