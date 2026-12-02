@@ -32,6 +32,8 @@ Follow [Pi’s philosophy](https://github.com/earendil-works/pi/tree/main/packag
 
 ## Git and changelog hygiene
 
+- Use branch prefixes (`codex/<short-task>`, `claude/<short-task>`, `gemini/<short-task>`, `feature/<short-task>`) as the only place to identify the contributing tool or agent.
+- Never add AI or agent attribution to commit authors, committers, `Co-Authored-By:` or `Signed-off-by:` trailers, commit messages, pull requests, changelogs, or project output (no Claude, Codex, Gemini, Antigravity, model credits, generated-by footers, or agent session IDs). Always use the configured repository Git author identity, while preserving required upstream licenses and human contributor credits.
 - Make small, coherent Conventional Commits with clear intent. Review the staged diff, run relevant checks and `git diff --cached --check`, and stage only intended files. Never commit secrets, generated clutter, or unrelated work.
 - Keep `CHANGELOG.md` current under `Unreleased` for meaningful behavior changes, fixes, and breaking changes. Describe user impact; avoid entries for every internal edit.
 - After a confirmed merge, sync the default branch, prune stale remote references, and remove merged task branches locally and remotely. Verify the merge before deletion; preserve unmerged work, active worktrees, and protected branches. Never force-delete to bypass uncertainty or rewrite shared history without authorization.
