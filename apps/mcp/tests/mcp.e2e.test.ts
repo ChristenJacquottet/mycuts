@@ -193,6 +193,7 @@ describe("stdio MCP workflow", () => {
       "pass",
       "pass",
       "pass",
+      "pass",
     ]);
 
     // Corruption check via MCP: byte tamper caught by manifest hash, and re-hashed semantic

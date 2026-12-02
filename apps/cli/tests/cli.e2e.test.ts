@@ -85,7 +85,13 @@ describe("CLI workflow", () => {
     expect(verified.orderable).toBe(false);
     expect(verified.completeness).toBe("incomplete-development-package");
     expect(verified.geometryVerified).toBe(true);
-    expect(verified.checks.map((c: any) => c.status)).toEqual(["pass", "pass", "pass", "pass"]);
+    expect(verified.checks.map((c: any) => c.status)).toEqual([
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+    ]);
     expect(verified.requiredNotPresent.map((r: any) => r.path)).toContain(
       "drawings/shop-drawings.pdf",
     );
@@ -93,7 +99,7 @@ describe("CLI workflow", () => {
 
     const verifiedHuman = run("verify", join(work, "package"));
     expect(verifiedHuman.code, verifiedHuman.stderr).toBe(0);
-    expect(verifiedHuman.stdout).toContain("geometry and tables re-opened: 4/4 pass");
+    expect(verifiedHuman.stdout).toContain("geometry and tables re-opened: 5/5 pass");
     expect(verifiedHuman.stdout).toContain(
       "qualification: unqualified (orderable: no); incomplete-development-package",
     );
@@ -108,6 +114,7 @@ describe("CLI workflow", () => {
     );
     expect(reopened.status, reopened.stderr).toBe(0);
     expect(JSON.parse(reopened.stdout).checks.map((c: any) => c.status)).toEqual([
+      "pass",
       "pass",
       "pass",
       "pass",

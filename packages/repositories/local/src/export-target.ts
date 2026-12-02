@@ -1,8 +1,9 @@
 // Delivers a package to a local directory: written beside the destination, then renamed into
 // place, so a reader never sees half a package (SPEC §11.1).
 import { randomUUID } from "node:crypto";
+import { realpathSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { DomainError, type ExportTarget } from "@mycuts/domain";
 import { inside, listFiles } from "./repository.ts";
 
@@ -11,6 +12,70 @@ export interface LocalExportOptions {
   allowedRoot?: string;
   /** Relative destinations resolve against this directory. */
   baseDir?: string;
+}
+
+/**
+ * Resolves a path through symlinks/junctions even when trailing leaf segments do not yet exist:
+ * walks up to the nearest existing ancestor, resolves its real path, and re-attaches the remaining
+ * leaf segments.
+ */
+export function canonicalizePath(targetPath: string): string {
+  const abs = resolve(targetPath);
+  const missing: string[] = [];
+  let current = abs;
+  for (;;) {
+    try {
+      const real = realpathSync(current);
+      return missing.length ? join(real, ...missing.reverse()) : real;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException)?.code;
+      if (code !== "ENOENT" && code !== "ENOTDIR") throw error;
+      const parent = dirname(current);
+      if (parent === current) {
+        return missing.length ? join(current, ...missing.reverse()) : current;
+      }
+      missing.push(basename(current));
+      current = parent;
+    }
+  }
+}
+
+function normalizeForComparison(p: string): string {
+  return process.platform === "win32" ? p.toLowerCase() : p;
+}
+
+function isStrictlyInside(root: string, candidate: string): boolean {
+  const rel = relative(normalizeForComparison(root), normalizeForComparison(candidate));
+  return Boolean(
+    rel && rel !== "." && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel),
+  );
+}
+
+/**
+ * Resolves `destination` relative to `baseDir` (defaulting to `allowedRoot`) and guarantees via
+ * `fs.realpathSync` that neither lexical traversal nor directory symlinks/junctions escape
+ * `allowedRoot` (including when the target leaf does not yet exist).
+ */
+export function resolveContainedSubdir(
+  allowedRoot: string,
+  destination: string,
+  baseDir: string = allowedRoot,
+): string {
+  if (!destination || typeof destination !== "string") {
+    throw new DomainError("INVALID_INPUT", "destination is required", [
+      { field: "destination", message: "is required" },
+    ]);
+  }
+  const rootAbs = resolve(allowedRoot);
+  const full = resolve(baseDir, destination);
+  const realRoot = canonicalizePath(rootAbs);
+  const realFull = canonicalizePath(full);
+  if (!isStrictlyInside(rootAbs, full) || !isStrictlyInside(realRoot, realFull)) {
+    throw new DomainError("EXPORT_DESTINATION_INVALID", `Destinations must be inside ${rootAbs}`, [
+      { field: "destination", message: "is outside the allowed root" },
+    ]);
+  }
+  return full;
 }
 
 export class LocalExportTarget implements ExportTarget {
@@ -23,15 +88,10 @@ export class LocalExportTarget implements ExportTarget {
   }
 
   private resolveDestination(destination: string): string {
-    const full = resolve(this.baseDir, destination);
-    if (this.allowedRoot && !full.startsWith(this.allowedRoot + sep)) {
-      throw new DomainError(
-        "EXPORT_DESTINATION_INVALID",
-        `Destinations must be inside ${this.allowedRoot}`,
-        [{ field: "destination", message: "is outside the allowed root" }],
-      );
+    if (this.allowedRoot) {
+      return resolveContainedSubdir(this.allowedRoot, destination, this.baseDir);
     }
-    return full;
+    return resolve(this.baseDir, destination);
   }
 
   async deliver(

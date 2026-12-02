@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "name": "Fixed plywood desk carcass (static subset of the transformer desk)",
   "summary": "Open-top carcass in sheet plywood: working floor, fixed back, two fixed sides, and a cleat-backed rear ledge, butt-jointed with face-mounted corner braces. Mounts to a separately purchased frame. Ported from the founder's transformer-desk-windows design without its lifting mechanism (ADR-014, ADR-018).",
-  "license": null,
+  "license": "CERN-OHL-P-2.0",
   "author": "Founder design (transformer-desk-windows), ported by the mycuts implementation",
   "implementation": {
     "engine": "mycuts-cad-engine",

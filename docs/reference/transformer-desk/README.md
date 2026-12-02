@@ -9,7 +9,7 @@ parameters, part set, and hardware vocabulary instead of inventing them.
 
 ## Provenance
 
-Transferred 2026-11-02 from `desktop-6tb7oim` over Taildrop, unmodified. Verify with
+Transferred 2026-11-02 from the founder's workstation, unmodified. Verify with
 `shasum -a 256`:
 
 | File | SHA-256 | Source path in the original project |

@@ -14,6 +14,7 @@ import numpy as np
 import trimesh
 from build123d import import_step
 
+from fabrication.export.manifest_verify import verify_manifest  # noqa: F401
 from fabrication.export.settings import GLTF_ROOT, OUTLINE_LAYER
 from fabrication.validation import check
 

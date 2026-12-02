@@ -1,12 +1,13 @@
 // stdio MCP server over one local project directory (SPEC §15.1-15.3). Tool handlers adapt
 // arguments to the local SDK and return structured results; the domain does all the work.
 // Diagnostics go to stderr so stdout stays protocol-clean.
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { resolve } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { DomainError, type SpecChanges } from "@mycuts/domain";
 import {
   type LocalOptions,
   LocalProject,
+  resolveContainedSubdir,
   templates,
   verifyPackageDir,
 } from "@mycuts/fabrication-sdk";
@@ -80,20 +81,8 @@ async function guard(fn: () => Promise<unknown> | unknown) {
   }
 }
 
-function projectSubdir(root: string, destination: string): string {
-  if (!destination || typeof destination !== "string") {
-    throw new DomainError("INVALID_INPUT", "destination is required", [
-      { field: "destination", message: "is required" },
-    ]);
-  }
-  const full = resolve(root, destination);
-  const rel = relative(root, full);
-  if (!rel || rel === "." || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
-    throw new DomainError("EXPORT_DESTINATION_INVALID", `Destinations must be inside ${root}`, [
-      { field: "destination", message: "is outside the allowed root" },
-    ]);
-  }
-  return full;
+export function projectSubdir(root: string, destination: string): string {
+  return resolveContainedSubdir(root, destination, root);
 }
 
 export function createServer(projectDir: string, options: LocalOptions = {}) {

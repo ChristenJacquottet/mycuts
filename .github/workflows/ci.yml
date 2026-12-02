@@ -1,5 +1,5 @@
-# Pull request and main-branch checks (SPEC §21.1). Runs on macOS arm64 (ADR-015). No secrets,
-# credentials, or network services are used beyond fetching pinned dependencies.
+# Pull request and main-branch checks (SPEC §21.1). Runs across Linux, macOS, and Windows.
+# No secrets, credentials, or network services are used beyond fetching pinned dependencies.
 name: ci
 
 on:
@@ -12,8 +12,13 @@ permissions:
 
 jobs:
   test:
-    runs-on: macos-14
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-14, windows-latest]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

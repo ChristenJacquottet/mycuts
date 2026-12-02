@@ -15,8 +15,8 @@ or API key.
 
 ## Setup
 
-Tested on macOS (Apple silicon) and Windows 11 x64 (PowerShell); Linux is not yet tested, and CI
-targets macOS arm64. You need [Node.js 24](https://nodejs.org) (`>=24.11 <25`; `.node-version` pins
+Tested locally on Windows 11 x64 (PowerShell) and historically on macOS (Apple silicon);
+GitHub Actions CI defines a 3-OS matrix (`ubuntu-latest`, `macos-14`, `windows-latest`). You need [Node.js 24](https://nodejs.org) (`>=24.11 <25`; `.node-version` pins
 `24.22.2`), [pnpm 10](https://pnpm.io) (`packageManager` pins `10.33.1`),
 [uv](https://docs.astral.sh/uv/), and [just](https://just.systems). uv fetches Python 3.12 if you
 do not have it.
@@ -95,10 +95,10 @@ entrypoint, and project paths with valid Windows escaping, plus `MYCUTS_PYTHON` 
 
 ### Claude Code
 
-Register directly from the generated config and run Claude Code's live stdio health check:
+Register directly from the generated config (`-s local` for the current repo, or `-s user` for your user profile) and run Claude Code's live stdio health check:
 
 ```bash
-node apps/cli/src/main.ts mcp-config out/mcp-desk --client claude | claude mcp add-json -s user mycuts -
+node apps/cli/src/main.ts mcp-config out/mcp-desk --client claude | claude mcp add-json -s local mycuts -
 claude mcp get mycuts
 ```
 

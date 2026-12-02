@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { buildMcpConfig, formatMcpConfig } from "../src/mcp-config.ts";
+import { buildMcpConfig, formatMcpConfig, tomlString } from "../src/mcp-config.ts";
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 const cli = join(repo, "apps/cli/src/main.ts");
@@ -135,5 +135,35 @@ describe("mcp-config", () => {
     const unknown = spawnSync(process.execPath, [mcpEntry, "--bogus"], { encoding: "utf8" });
     expect(unknown.status).toBe(2);
     expect(unknown.stderr).toContain("Usage: mycuts-mcp --project <dir>");
+  });
+
+  it("resolves relative MYCUTS_PYTHON/MYCUTS_CAD_ENGINE paths and supports --portable", () => {
+    const cfg = buildMcpConfig("out/my-desk", {
+      portable: true,
+      env: {
+        MYCUTS_PYTHON: "services/cad-engine/.venv/bin/python",
+        MYCUTS_CAD_ENGINE: "./services/cad-engine",
+      },
+    });
+    expect(cfg.server.command).toBe("node");
+    expect(isAbsolute(cfg.server.env?.MYCUTS_PYTHON ?? "")).toBe(true);
+    expect(isAbsolute(cfg.server.env?.MYCUTS_CAD_ENGINE ?? "")).toBe(true);
+    expect(cfg.server.env?.MYCUTS_PYTHON).toBe(resolve("services/cad-engine/.venv/bin/python"));
+    expect(cfg.server.env?.MYCUTS_CAD_ENGINE).toBe(resolve("./services/cad-engine"));
+
+    const cliPortable = runCli(["mcp-config", "out/my-desk", "--portable"]);
+    expect(cliPortable.status, cliPortable.stderr).toBe(0);
+    expect(JSON.parse(cliPortable.stdout).mcpServers.mycuts.command).toBe("node");
+  });
+
+  it("escapes TOML basic strings per RFC (C0 controls, DEL U+007F, surrogate pairs, lone surrogates)", () => {
+    expect(tomlString('C:\\dir\\a"b')).toBe('"C:\\\\dir\\\\a\\"b"');
+    expect(tomlString("a\bb\tc\nd\fe\rf")).toBe('"a\\bb\\tc\\nd\\fe\\rf"');
+    expect(tomlString("nul\x00esc\x1bdel\x7f")).toBe('"nul\\u0000esc\\u001bdel\\u007f"');
+    // Valid astral code point (surrogate pair) passes through uncorrupted
+    expect(tomlString("desk-\uD83E\uDEB5-ok")).toBe('"desk-\uD83E\uDEB5-ok"');
+    // Lone high and lone low UTF-16 surrogates are invalid Unicode scalar values and must be rejected
+    expect(() => tomlString("bad\uD800high")).toThrow(/lone UTF-16 surrogates/);
+    expect(() => tomlString("bad\uDC00low")).toThrow(/lone UTF-16 surrogates/);
   });
 });

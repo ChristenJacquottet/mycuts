@@ -1,3 +1,4 @@
+export { resolveContainedSubdir } from "@mycuts/repository-local";
 export {
   LocalCadCompiler,
   type LocalCadOptions,

@@ -36,7 +36,7 @@ Usage:
   mycuts job <dir> <build-id>                      Show one build record
   mycuts export <dir> --output <dir>               Write the manufacturing package
   mycuts verify <package-dir> [--hashes-only]      Re-check hashes, schemas, and geometry/tables
-  mycuts mcp-config <dir> [--client json|claude|codex] [--name <name>]
+  mycuts mcp-config <dir> [--client json|claude|codex] [--name <name>] [--portable]
                                                    Emit stdio MCP config with resolved paths
 
 Edits:
@@ -70,6 +70,7 @@ const options = {
   set: { type: "string", multiple: true },
   client: { type: "string" },
   name: { type: "string" },
+  portable: { type: "boolean", default: false },
   "hashes-only": { type: "boolean", default: false },
   json: { type: "boolean", default: false },
   help: { type: "boolean", short: "h", default: false },
@@ -277,6 +278,7 @@ async function run(argv: string[], print: Printer): Promise<number> {
       const config = buildMcpConfig(positional(positionals, 1, "dir"), {
         client: rawClient as McpClientFormat,
         serverName,
+        portable: values.portable,
       });
       print.result(config, () => formatMcpConfig(config));
       return 0;

@@ -52,12 +52,12 @@ def main(argv: list[str] | None = None) -> int:
 
             _emit(compile_package(json.loads(args.request.read_text(encoding="utf-8")), args.out))
         else:
-            from fabrication.export.verify import verify_package
+            from fabrication.export.verify import verify_manifest, verify_package
 
-            resolved = json.loads(
-                (args.package / "resolved-design.json").read_text(encoding="utf-8")
-            )
-            checks = verify_package(args.package, resolved)
+            manifest_check, resolved = verify_manifest(args.package)
+            checks = [manifest_check]
+            if resolved is not None:
+                checks.extend(verify_package(args.package, resolved))
             ok = all(c["status"] == "pass" for c in checks)
             _emit(
                 {
