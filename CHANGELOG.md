@@ -19,6 +19,9 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
 - **Bit reach check:** every build rolls the chosen bit along every cut edge and refuses to export a
   part it cannot cut. Bits too large for the riser's slots are rejected with the largest that works.
 - `mycuts inspect` and the BOM tool now say which sheet to buy.
+- **Playground:** the static site offers three sizes built by the real CLI, each with its cut sheet,
+  drawings, checks, and ZIP. A link keeps the chosen size and tab. `just showcase` builds it, and
+  `just showcase-check` opens it in Chrome at desktop and phone sizes, with and without WebGL.
 
 ### Changed
 
@@ -28,6 +31,9 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
   replacing the unpublished `0.1.0`:** slots are 0.1 mm wider than the stock per side (was 0.2),
   legs and divider have vertical grain, inside corners follow the bit, joints call for glue, and
   the coupon tries four clearances. Projects made with `0.1.0` must be created again.
+- **Viewer:** works on phones, opens on the front of the furniture, hides the test pieces until asked,
+  and still draws in 3D without WebGL.
+- **README:** rewritten as a developer preview page, with the steps to take before cutting.
 - A failed geometry or export check now fails the build instead of producing a package.
 
 ### Fixed
@@ -36,6 +42,10 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
 - Cut lists rounded sizes to six digits, so a 1150.333 mm part was listed as 1150.33 mm.
 - Coupon advice no longer mentions a coupon when the design has none.
 - Measured thicknesses that cannot be 18 mm plywood, such as 12 mm, are rejected.
+- "Front" showed the back of the furniture, and a missing WebGL still reported "ready".
+- The playground's sample had made-up IDs and called an example thickness "measured".
+- `pnpm run build` kept files from earlier builds, so deleted templates would have been published.
+- The container image was built without the license files the Python package needs.
 - `mycuts setup` finds the environment it has just created, and no longer tells you to run itself
   when the engine is not part of the install.
 

@@ -8,7 +8,7 @@
   per §29.1. Nothing in this document authorizes it.
 
 Produce the package with `just shop-bundle`. It writes `out/shop-review/` containing the
-19-file manufacturing package and this brief.
+31-file manufacturing package and this brief.
 
 ---
 
@@ -41,11 +41,12 @@ being offered for sale.
 | `README.md` | Units, conventions, and every open item, stated plainly |
 | `parts/*.dxf` | Production geometry for the four unique 18 mm sheet parts, finished size |
 | `parts/*.step` | Exact solids for all five part definitions (the four sheet parts plus `ledge-cleat.step`) |
+| `sheets/sheet-1.dxf`, `drawings/*.svg` | A suggested sheet layout and a drawing of each part. For information only |
 | `bom.csv`, `hardware.csv` | Parts with quantities (five plywood pieces plus one cleat) and dimensions; hardware with counts |
 | `design-spec.json`, `resolved-design.json` | The input specification and the authoritative resolved parts and operations (face, depth, diameter, through or blind) |
 | `checks.json` | What we checked, what we could not, and what is unresolved |
 | `assembly/assembly-plan.json` | Assembly order and which hardware goes where |
-| `manifest.json`, `provenance.json` | Hashes of the 18 package artifacts (19 files including `manifest.json`) and the exact versions that produced them |
+| `manifest.json`, `provenance.json` | Hashes of the 30 package artifacts (31 files including `manifest.json`) and the exact versions that produced them |
 | `preview/assembly.glb` | A 3D preview. **Not** a manufacturing file |
 
 Deliberately absent, and listed as such in the package: dimensioned shop drawings, a rendered
@@ -67,10 +68,10 @@ conventions than have you work around ours.
 - **`resolved-design.json` is authoritative**, not the layer name. A DXF layer cannot carry
   depth, face, or through-versus-blind, so the layer name is a readable mirror of the operation
   list, never the only source of it.
-- **Arcs stay arcs.** Circles export as `CIRCLE` and fillets as `ARC`; nothing is densified
-  into polylines.
-- **You own nesting, CAM, workholding, and toolpath strategy.** We do not send nested sheets or
-  machine code. Any material figure we show is an estimate, not a layout.
+- **Outlines are closed, and arcs stay arcs.** Every contour is one closed `LWPOLYLINE` whose
+  arcs are bulges, and drilled holes are `CIRCLE`. Nothing is broken into short segments.
+- **You own nesting, CAM, workholding, and toolpath strategy.** The sheet file is a
+  suggestion you can ignore, and we send no machine code.
 
 Note that this particular package only exercises rectangular outlines and two 60 mm through holes
 in the rear ledge. The blind-hole layer form above is specified but unused here, and pockets and
