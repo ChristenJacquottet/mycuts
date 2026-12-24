@@ -63,6 +63,7 @@ export interface ResolvedDesign {
   operations: Operation[];
   joints: Joint[];
   hardware: HardwareLine[];
+  nesting?: Nesting;
   assemblyPlan: AssemblyPlan;
   /**
    * Deferred to the phase with a physical kit (SPEC §29.2).
@@ -265,6 +266,61 @@ export interface HardwareLine {
   derivedFrom: string[];
 }
 /**
+ * Suggested sheet layout for the design's bit. Absent when no part is cut from sheet stock and in packages before DXF convention 0.3.0. Origin is the sheet's lower-left corner, y up, face grain along the length.
+ */
+export interface Nesting {
+  sheetLabel: string;
+  sheetSizeMm: {
+    length: number;
+    width: number;
+  };
+  sheetCount: number;
+  cutterDiameterMm: number;
+  /**
+   * Smallest gap between two part outlines: the bit plus toolClearanceMm.
+   */
+  partSpacingMm: number;
+  edgeMarginMm: number;
+  /**
+   * Share of the sheet inside part bounding boxes. Not a material yield.
+   */
+  boundingBoxCoveragePct: number;
+  files: {
+    path: string;
+    sheetNumber: number;
+    purpose: "parts" | "fit-coupon";
+    /**
+     * @minItems 1
+     *
+     * Items: Stable semantic identifier. Array position is never identity.
+     */
+    instanceIds: [string, ...string[]];
+  }[];
+  placements: {
+    /**
+     * Stable semantic identifier. Array position is never identity.
+     */
+    instanceId: string;
+    /**
+     * Stable semantic identifier. Array position is never identity.
+     */
+    partId: string;
+    sheetNumber: number;
+    xMm: number;
+    yMm: number;
+    /**
+     * Turned 90 degrees counter-clockwise; never mirrored.
+     */
+    rotated: boolean;
+  }[];
+  /**
+   * Pieces that do not fit the stock with safe spacing. They are on no sheet file.
+   *
+   * Items: Stable semantic identifier. Array position is never identity.
+   */
+  unplacedInstanceIds: string[];
+}
+/**
  * Authored assembly dependency graph with compiler-filled part IDs and hardware counts (SPEC §13.1, §13.2). Torque values and assembly times are never invented.
  */
 export interface AssemblyPlan {
@@ -435,6 +491,17 @@ export interface ExportSettings {
   dxfVersion: string;
   dxfConvention: VersionedRef;
   cutterCompensation: "none-applied";
+  /**
+   * How contours are drawn, from DXF convention 0.3.0 on. Absent in older packages.
+   */
+  dxfContours?: "closed-lwpolyline-with-bulge-arcs";
+  /**
+   * Room left on nested sheets beyond the bit itself. Absent before DXF convention 0.3.0.
+   */
+  nesting?: {
+    toolClearanceMm: number;
+    minimumEdgeMarginMm: number;
+  };
   gltf: {
     unit: "m";
     upAxis: "+Y";

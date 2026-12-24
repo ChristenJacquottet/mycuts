@@ -24,11 +24,11 @@ from build123d import (
 )
 
 from fabrication.composition import Cutout, Instance, Notch, PartDefinition, Slot, Tab
+from fabrication.joints.fit import RELIEF_OFFSET_FACTOR
 from fabrication.protocol.canonical import canonical_sha256
 
 _AXES = {"x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}
 _QUANTUM = 3  # decimal places of millimetres used for semantic geometry identity
-_DOGBONE_OFFSET_FACTOR = 0.68  # slightly inside r/sqrt(2) (~0.707) to clear the corner cleanly
 
 
 def _cross(a: tuple[float, ...], b: tuple[float, ...]) -> tuple[float, float, float]:
@@ -81,7 +81,7 @@ def slot_face(slot: Slot) -> Face:
     face: Any = Pos(cx, cy) * Rectangle(slot.length_mm, slot.width_mm)
     if slot.dogbone_diameter_mm > 0:
         r = slot.dogbone_diameter_mm / 2.0
-        offset = min(_DOGBONE_OFFSET_FACTOR * r, slot.length_mm * 0.35, slot.width_mm * 0.35)
+        offset = min(RELIEF_OFFSET_FACTOR * r, slot.length_mm * 0.35, slot.width_mm * 0.35)
         hx = slot.length_mm / 2.0 - offset
         hy = slot.width_mm / 2.0 - offset
         for sx in (-1.0, 1.0):
@@ -148,7 +148,7 @@ def _apply_tab(
     face = face + rect
     if tab.dogbone_diameter_mm > 0:
         r = tab.dogbone_diameter_mm / 2.0
-        offset = min(_DOGBONE_OFFSET_FACTOR * r, tab.width_mm * 0.35, tab.depth_mm * 0.6)
+        offset = min(RELIEF_OFFSET_FACTOR * r, tab.width_mm * 0.35, tab.depth_mm * 0.6)
         for (rx, ry), (sx, sy) in roots:
             face = face - (Pos(rx + sx * offset, ry + sy * offset) * Circle(r))
     return face

@@ -52,6 +52,8 @@ def _artifact_role(rel: str) -> str:
         return ROLES[rel]
     if rel.endswith(".step"):
         return "part-step"
+    if rel.startswith("sheets/") and rel.endswith(".dxf"):
+        return "sheet-dxf"
     if rel.endswith(".dxf"):
         return "part-dxf"
     if rel.startswith("drawings/shaper/") and rel.endswith(".svg"):
@@ -59,6 +61,23 @@ def _artifact_role(rel: str) -> str:
     if rel.startswith("drawings/") and rel.endswith(".svg"):
         return "part-svg"
     raise ValueError(f"Unclassified artifact path in package: {rel}")
+
+
+def _sheet_lines(resolved: dict[str, Any]) -> list[str]:
+    nesting = resolved.get("nesting")
+    if not nesting:
+        return []
+    files = ", ".join(f"`{f['path']}`" for f in nesting["files"])
+    lines = [
+        f"- Nested sheets ({files}): {nesting['sheetCount']} x {nesting['sheetLabel']}, laid out for a "
+        f"{nesting['cutterDiameterMm']:g} mm bit with {nesting['partSpacingMm']:g} mm between parts and "
+        f"{nesting['edgeMarginMm']:g} mm at the edges. Files for one sheet share the same origin.",
+    ]
+    if nesting["unplacedInstanceIds"]:
+        lines.append(
+            f"- **Not on any sheet:** {', '.join(nesting['unplacedInstanceIds'])}. They do not fit the stock with that spacing."
+        )
+    return lines
 
 
 def readme(resolved: dict[str, Any]) -> str:
@@ -70,7 +89,7 @@ def readme(resolved: dict[str, Any]) -> str:
         "",
         f"**Status:** {STATUS_STATEMENT}",
         "",
-        f"- Template: `{template['id']}@{template['version']}` (qualification: {resolved['qualification']['status']}; design license: `CERN-OHL-P-2.0`, see `LICENSE-HARDWARE`)",
+        f"- Template: `{template['id']}@{template['version']}` (qualification: {resolved['qualification']['status']}; design license: CERN-OHL-P-2.0, full text in the mycuts repository's `LICENSE-HARDWARE`)",
         f"- Project `{identity['projectId']}`, revision `{identity['revisionId']}`, build `{identity['buildId']}`",
         f"- Build key: `{identity['buildKey']}`",
         "",
@@ -79,10 +98,24 @@ def readme(resolved: dict[str, Any]) -> str:
         "- Lengths are millimetres. STEP declares millimetres; DXF sets `$INSUNITS = 4`.",
         "- Each part has its own coordinate system: x along its length, y along its width, z through its thickness. Face A is +z.",
         "- DXF files are production geometry only, drawn as seen from face A, at finished size with no cutter compensation applied.",
-        "- DXF layers follow ADR-016 v0.2.0: `CUT-PROFILE-OUTSIDE` for outer outlines, `CUT-PROFILE-INSIDE` for through-slots and cutouts, `CUT-POCKET-INSIDE-Z<depth>-FACE-<A|B>` for blind pockets, `DRILL-THROUGH-D<d>` and `DRILL-BLIND-D<d>-Z<depth>-FACE-<A|B>` for drilled holes.",
-        "- `drawings/<part>.svg` provides dimensioned per-part inspection views; `drawings/shaper/<part>.svg` provides experimental 1:1 mm Shaper Origin color-coded vectors (not yet tested on physical Origin hardware); `drawings/sheet-estimate.svg` is an early 2D nesting estimate only (shop owns final CAM per ADR-008).",
+        "- DXF layers follow ADR-016 v0.3.0: `CUT-PROFILE-OUTSIDE` for outer outlines, `CUT-PROFILE-INSIDE` for through-slots and cutouts, `CUT-POCKET-INSIDE-Z<depth>-FACE-<A|B>` for blind pockets, `DRILL-THROUGH-D<d>` and `DRILL-BLIND-D<d>-Z<depth>-FACE-<A|B>` for drilled holes.",
+        "- `drawings/<part>.svg` provides dimensioned per-part inspection views; `drawings/shaper/<part>.svg` provides experimental 1:1 mm Shaper Origin color-coded vectors (not yet tested on physical Origin hardware); `drawings/sheet-estimate.svg` is a picture of the suggested sheet layout.",
+        "- Every contour is one closed polyline; its arcs are true arcs. `REFERENCE-STOCK-DO-NOT-CUT` on the sheet files is the edge of the stock, there for alignment only.",
+        *_sheet_lines(resolved),
         "- One file set per unique part; `bom.csv` gives quantities.",
         "- `preview/assembly.glb` is a preview in metres, Y-up. It is not a manufacturing file.",
+        "",
+        "## Before you cut",
+        "",
+        "Nobody has cut or load-tested this design yet. These files contain shapes, not toolpaths: your CAM and your judgment supply the rest.",
+        "",
+        "1. Measure the sheet with calipers in several places and rebuild with that thickness.",
+        "2. Cut the fit coupon first, if this design has one, and use the clearance that fits. Rebuild if it differs.",
+        "3. Confirm your bit's cutting length exceeds the stock thickness, and that its real diameter matches the design.",
+        "4. Plan hold-down, and tabs or an onion skin so freed parts cannot move into the bit.",
+        "5. Set feeds, speeds, and depth per pass for your machine and bit. Nothing here supplies them.",
+        "6. Preview every toolpath in CAM: outlines outside the line, openings inside. Then run an air cut.",
+        "7. Wear eye and hearing protection, collect the dust, and stay with the machine.",
         "",
         "## Open items that block manufacturing or ordering",
         "",
@@ -108,7 +141,14 @@ def manifest(package: Path, resolved: dict[str, Any]) -> dict[str, Any]:
         units = (
             "mm"
             if role
-            in ("part-step", "part-dxf", "part-svg", "part-shaper-svg", "sheet-estimate-svg")
+            in (
+                "part-step",
+                "part-dxf",
+                "sheet-dxf",
+                "part-svg",
+                "part-shaper-svg",
+                "sheet-estimate-svg",
+            )
             else "m"
             if role == "preview-glb"
             else None

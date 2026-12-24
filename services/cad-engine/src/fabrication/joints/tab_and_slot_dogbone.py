@@ -11,8 +11,9 @@ from typing import Any, Literal
 
 from fabrication.export.settings import INSIDE_PROFILE_LAYER, pocket_layer
 from fabrication.joints.butt_corner_brace import GLUE, Contribution, Derived
+from fabrication.joints.fit import FIT_NOTES, fit_class, relief_diameter
 
-MODULE = {"id": "joint.tab-and-slot-dogbone", "version": "0.1.0"}
+MODULE = {"id": "joint.tab-and-slot-dogbone", "version": "0.2.0"}
 
 
 @dataclass(frozen=True)
@@ -87,16 +88,17 @@ def derive(joint: TabAndSlotJoint, _hardware: Callable[[str], dict[str, Any]]) -
                 "quantity": None,
                 "placement": "cnc-machined",
                 "positionsMm": [],
-                "note": "Optional wood glue along tab shoulders after dry-fit confirmation.",
+                "note": "Glue tenons and shoulders after the dry fit. No test shows this joint holds without glue.",
             }
         )
         contributions.append(Contribution(GLUE, None, joint.joint_id))
 
     fit_note = (
         f"{joint.tab_count} machined tab(s) ({joint.tab_width_mm:g} x {joint.tab_depth_mm:g} mm) "
-        f"into {len(joint.slot_specs)} dogbone-relieved slot(s) for a {joint.cutter_diameter_mm:g} mm cutter "
-        f"with {joint.clearance_mm:g} mm per-side clearance. Cut a scrap fit coupon against "
-        "measured sheet stock before cutting the full sheet."
+        f"into {len(joint.slot_specs)} slot(s) with {relief_diameter(joint.cutter_diameter_mm):g} mm "
+        f"corner reliefs for a {joint.cutter_diameter_mm:g} mm bit. Clearance is "
+        f"{joint.clearance_mm:g} mm per side, {2 * joint.clearance_mm:g} mm in total. "
+        f"{FIT_NOTES[fit_class(joint.clearance_mm)]} Untested until a coupon is cut from the same stock."
     )
     if joint.note:
         fit_note = f"{fit_note} {joint.note}"

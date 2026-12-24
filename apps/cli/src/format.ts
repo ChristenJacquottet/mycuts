@@ -67,6 +67,13 @@ export function formatDesign(design: Design | null, bom: Bom | null): string {
       );
     }
   }
+  if (bom?.sheetLayout) {
+    const s = bom.sheetLayout;
+    lines.push(
+      `Sheets: ${s.sheets} x ${s.sheet}, laid out for a ${s.cutterDiameterMm} mm bit (${s.files.join(", ")})`,
+    );
+    if (s.unplaced.length) lines.push(`  Does not fit any sheet: ${s.unplaced.join(", ")}`);
+  }
   lines.push(STATUS);
   return lines.join("\n");
 }

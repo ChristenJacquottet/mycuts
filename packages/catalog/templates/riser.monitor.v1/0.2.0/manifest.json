@@ -1,15 +1,15 @@
 {
   "schemaVersion": "0.1.0",
   "id": "riser.monitor.v1",
-  "version": "0.1.0",
-  "name": "Slotted CNC plywood monitor riser / desk shelf (with 2-piece fit test coupon)",
-  "summary": "Compact single-sheet CNC plywood monitor riser and desk shelf with rounded corners, interlocking dogbone tab-and-slot side legs, rear stabilizer rail, optional center storage divider, optional rear cable notch, and an included 2-piece CNC fit test coupon. Zero fasteners, zero customer drilling — sized to nest on a single 2x4 ft hobby CNC sheet.",
+  "version": "0.2.0",
+  "name": "Slotted CNC plywood monitor riser / desk shelf",
+  "summary": "CNC plywood monitor riser and desk shelf: rounded top, tab-and-slot side legs with dogbone corner reliefs, rear stabilizer rail, optional center divider, optional rear cable notch, and an optional fit coupon that tries several clearances on your own stock. Glue, no screws, no drilling. The default size fits one 2 x 4 ft sheet.",
   "license": "CERN-OHL-P-2.0",
   "author": "mycuts contributors",
   "implementation": {
     "engine": "mycuts-cad-engine",
     "module": "fabrication.templates.riser_monitor_v1",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "qualification": {
     "status": "unqualified",
@@ -65,20 +65,20 @@
         "type": "boolean"
       },
       "includeFitCoupon": {
-        "description": "Include a 2-piece CNC fit test coupon (fit-coupon-slot + fit-coupon-tab) using the exact same stock thickness, cutter diameter, and clearance so you can dial in fit on scrap first.",
+        "description": "Add a two-piece fit coupon: one tenon and a row of slots at several clearances, cut before the riser to find the clearance that fits your stock and bit.",
         "type": "boolean"
       },
       "cutterDiameterMm": {
-        "description": "CNC router bit diameter in mm used to size dogbone corner relief fillets (e.g. 6.35 mm for 1/4 in or 6.0 mm metric).",
+        "description": "Diameter of the router bit in mm, for example 6.35 for 1/4 in. Sizes every corner relief, inside corner radius, and sheet gap. Bits too large for the slots are rejected with the largest size that works.",
         "type": "number",
         "minimum": 3,
         "maximum": 12.7
       },
       "jointClearance": {
-        "description": "Per-side slip-fit clearance added to machined mortise slots in mm.",
+        "description": "Gap added on each side of a tenon in mm; a slot is the stock thickness plus twice this. 0-0.05 is a press fit, up to 0.125 a snug glue fit, above that loose.",
         "type": "number",
         "minimum": 0,
-        "maximum": 1
+        "maximum": 0.3
       }
     }
   },
@@ -91,7 +91,7 @@
     "rearCableNotch": true,
     "includeFitCoupon": true,
     "cutterDiameterMm": 6.35,
-    "jointClearance": 0.2
+    "jointClearance": 0.1
   },
   "parameterProvenance": {
     "width": {
@@ -119,22 +119,22 @@
       "note": "Rounded rear pass-through notch clear of the back stabilizer rail."
     },
     "includeFitCoupon": {
-      "source": "ADR-021 scrap test-fit workflow",
-      "note": "Generates a matching 2-piece tab-and-slot coupon so makers test fit before cutting full parts."
+      "source": "ADR-021, ADR-022",
+      "note": "Slots at 0, 0.05, 0.1, and 0.2 mm per side, plus the riser's own clearance."
     },
     "cutterDiameterMm": {
       "source": "Standard 1/4 inch (6.35 mm) CNC router bit (ADR-021)",
-      "note": "Sizes dogbone reliefs on all internal slots and tenon shoulders."
+      "note": "Assumption. Corner reliefs are drawn 0.3 mm larger than the bit so CAM has an arc to follow (ADR-022)."
     },
     "jointClearance": {
-      "source": "CNC plywood tab-and-slot practice (ADR-021)",
-      "note": "0.2 mm nominal per-side clearance; verify on the included fit coupon."
+      "source": "ADR-022",
+      "note": "Assumption, not a test result: 0.1 mm per side, 0.2 mm in total, for a snug glue fit. Confirm on the fit coupon."
     }
   },
   "compatibleMaterials": [
     {
       "id": "plywood.reference.nominal-18",
-      "version": "0.1.0"
+      "version": "0.2.0"
     }
   ],
   "finishes": [
@@ -152,14 +152,23 @@
   "jointModules": [
     {
       "id": "joint.tab-and-slot-dogbone",
-      "version": "0.1.0"
+      "version": "0.2.0"
     }
   ],
   "requiredOperations": ["profile-cut", "profile-inside"],
   "specialTooling": [],
   "fixtures": {
-    "accepted": ["fixtures/accepted/default-900.design-spec.json"],
-    "rejected": ["fixtures/rejected/height-too-low.design-spec.json"]
+    "accepted": [
+      "fixtures/accepted/default-900.design-spec.json",
+      "fixtures/accepted/measured-17-6.design-spec.json",
+      "fixtures/accepted/short-450-no-divider.design-spec.json"
+    ],
+    "rejected": [
+      "fixtures/rejected/height-too-low.design-spec.json",
+      "fixtures/rejected/half-inch-bit.design-spec.json",
+      "fixtures/rejected/narrow-with-divider.design-spec.json",
+      "fixtures/rejected/implausible-thickness.design-spec.json"
+    ]
   },
   "requiredUnknowns": [
     {
@@ -169,19 +178,21 @@
     },
     {
       "unknownId": "structural.review",
-      "description": "Physical monitor load capacity and dry-fit retention.",
-      "resolvedBy": "Cutting the 2-piece fit coupon, building a physical prototype, and load testing."
+      "description": "Load capacity, racking resistance, and how well the joints hold with and without glue.",
+      "resolvedBy": "Cutting the fit coupon, building a prototype, and load testing it."
     }
   ],
   "reviewConditions": [
-    "Cut and dry-fit the included 2-piece CNC fit test coupon (fit-coupon-slot + fit-coupon-tab) on scrap before cutting the full riser."
+    "Cut the fit coupon from the same sheet and confirm the clearance before cutting the riser.",
+    "Joint review by an experienced furniture maker before any physical claim (SPEC §29.5)."
   ],
   "knownLimitations": [
-    "Unqualified parametric design: geometrically verified with zero overlap, never physically cut or load-tested yet.",
-    "Dry-fit friction depends on actual plywood thickness and CNC bit wear; measure stock with calipers first."
+    "Never cut, assembled, or load-tested. Every check so far is software.",
+    "The fit depends on real sheet thickness, moisture, bit wear, and machine backlash.",
+    "The center divider's single tenon into the back rail runs across the face grain."
   ],
   "source": {
-    "source": "mycuts catalog template riser.monitor.v1 (ADR-021)",
-    "note": "Compact single-sheet CNC plywood monitor riser with dogbone joinery and 2-piece fit test coupon."
+    "source": "mycuts catalog template riser.monitor.v1 (ADR-021, ADR-022)",
+    "note": "Version 0.2.0 replaces 0.1.0, which was never published: tighter clearance, vertical leg grain, corner reliefs sized for real bits."
   }
 }

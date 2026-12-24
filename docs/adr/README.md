@@ -63,3 +63,5 @@ The observation that would make this decision wrong.
 | [019](ADR-019-static-carcass-part-set.md) | Static carcass part set and the meaning of depth | Accepted |
 | [020](ADR-020-identity-and-local-storage.md) | Build identity, canonical serialization, and local project storage | Accepted |
 | [021](ADR-021-tab-and-slot-dogbone-joint.md) | CNC tab-and-slot joinery with dogbone corner relief | Accepted for software; physical fit coupon pending |
+| [022](ADR-022-cuttable-tab-and-slot-geometry.md) | Bit reach, joint clearance, and grain for tab-and-slot parts | Accepted for software; coupon and joint review pending |
+| [023](ADR-023-joined-dxf-and-nested-sheets.md) | Joined DXF contours and nested sheet files | Accepted for software; no CAM import recorded |

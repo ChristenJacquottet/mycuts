@@ -843,6 +843,8 @@ For the first managed workflow, the fabricator controls final nesting and CAM. T
 
 Future nesting support requires a shop-specific adapter, usable sheet area, grain constraints, tooling clearance, workholding strategy, material defects, and explicit supplier acceptance. Generic machine code remains outside the core MVP.
 
+The local export also includes a suggested sheet layout for makers who run their own machine (ADR-023). It spaces parts for the design's bit and is labeled as a suggestion. It contains no toolpaths and does not replace a shop's own nesting.
+
 ## 12. Validation and physical qualification
 
 ### 12.1 Validation layers
@@ -2144,7 +2146,7 @@ Phase 1 produces per-part STEP, per-part DXF, a preview GLB, `manifest.json`, `d
 
 **Deliberately not built in Phase 1**
 
-Accounts, hosted persistence, queues, job supervisors, the web workspace, the agent harness, RFQs, quotes, orders, operator tooling, payment adapters, nesting, and remote MCP transport.
+Accounts, hosted persistence, queues, job supervisors, the web workspace, the agent harness, RFQs, quotes, orders, operator tooling, payment adapters, supplier-specific nesting, and remote MCP transport. ADR-023 later added suggested nested sheet files for makers.
 
 ### 29.3 Slice and verification convention
 

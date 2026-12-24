@@ -305,7 +305,7 @@ async function run(argv: string[], print: Printer): Promise<number> {
       return 0;
     }
     case "setup": {
-      const cad = new LocalCadCompiler();
+      let cad = new LocalCadCompiler();
       const checkCad = async () => {
         try {
           const info = await cad.describe();
@@ -328,6 +328,7 @@ async function run(argv: string[], print: Printer): Promise<number> {
             "`uv sync` failed while setting up the CAD engine. Ensure `uv` is installed (https://docs.astral.sh/uv/) or run `just setup`.",
           );
         }
+        cad = new LocalCadCompiler(); // finds the environment `uv sync` just created
         state = await checkCad();
       }
       if (!state.ok) {

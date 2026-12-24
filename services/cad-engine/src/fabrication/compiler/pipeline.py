@@ -171,6 +171,19 @@ def _json(value: Any) -> str:
     return json.dumps(value, indent=2, ensure_ascii=False) + "\n"
 
 
+def _refuse_defects(checks: list[dict[str, Any]]) -> None:
+    """A part with broken geometry, an uncuttable corner, or an export that does not match it must
+    never become a package. Other failures stay visible in checks.json, where gates handle them."""
+    defects = [
+        Diagnostic("CHECK_FAILED", f"{c['checkId']}: {c['explanation']}", None)
+        for c in checks
+        if c["status"] == "fail"
+        and (c["layer"] in ("geometry", "export") or c["checkId"] == "machining.cutter-reach")
+    ]
+    if defects:
+        raise RequestRejected(defects)
+
+
 def compile_package(request: dict[str, Any], out_dir: Path) -> dict[str, Any]:
     if request["mode"] != "build":
         raise RequestRejected([Diagnostic("INVALID_REQUEST", "compile needs mode 'build'", "mode")])
@@ -211,6 +224,14 @@ def compile_package(request: dict[str, Any], out_dir: Path) -> dict[str, Any]:
     ]
     parts = [_part_record(p, solids[p.part_id], catalog) for p in comp.parts]
 
+    contours = {
+        p.part_id: geometry_files.part_contours(solids[p.part_id], p)
+        for p in comp.parts
+        if p.process == "sheet-cnc"
+    }
+    chosen_cutter = resolution.parameters.get("cutterDiameterMm")
+    cutter_mm = float(chosen_cutter["value"]) if chosen_cutter else nesting.DEFAULT_CUTTER_MM
+
     hardware_profiles = {h["id"]: h for h in catalog.hardware.values()}
     checks = (
         [
@@ -230,12 +251,15 @@ def compile_package(request: dict[str, Any], out_dir: Path) -> dict[str, Any]:
             }
         ]
         + design.geometry_checks(comp.parts, solids, instances)
-        + design.machining_checks(comp.parts, catalog.materials)
+        + design.machining_checks(comp.parts, catalog.materials, operations)
+        + design.cutter_checks(comp.parts, contours, cutter_mm, chosen=chosen_cutter is not None)
         + design.fit_checks(spec, comp, hardware_profiles)
         + design.support_checks(spec, comp)
         + design.assembly_checks(comp, derived, operations, plan_issues, reconcile_issues)
         + design.qualification_checks()
     )
+
+    _refuse_defects(checks)
 
     template_ref = {
         "id": catalog.template["id"],
@@ -331,17 +355,25 @@ def compile_package(request: dict[str, Any], out_dir: Path) -> dict[str, Any]:
                         width_mm=part.width_mm,
                         grain=part.grain,
                         dxf_path=dxf_out,
+                        test_piece=part.test_piece,
                     )
                 )
     if nest_items:
-        sheet_layout = nesting.nest_parts(
-            nest_items,
-            sheet_length_mm=sheet_stock[0],
-            sheet_width_mm=sheet_stock[1],
-        )
+        layout = nesting.nest_parts(nest_items, *sheet_stock, cutter_mm)
+        checks.append(design.layout_check(layout))
+        resolved["nesting"] = layout.record()
+        (out_dir / "sheets").mkdir()
+        for file in layout.files:
+            sheet_identity = {
+                **{k: v for k, v in dxf_identity.items() if k != "MYCUTS_PART_ID"},
+                "MYCUTS_SHEET": f"{file.sheet_index + 1} of {layout.sheet_count}",
+                "MYCUTS_PURPOSE": file.purpose,
+                "MYCUTS_CUTTER_DIAMETER_MM": f"{layout.cutter_mm:g}",
+            }
+            geometry_files.write_sheet_dxf(layout, file, sheet_identity, out_dir / file.path)
         _write(
             out_dir / "drawings" / "sheet-estimate.svg",
-            nesting.render_sheet_estimate_svg(sheet_layout, resolved, out_dir),
+            nesting.render_sheet_svg(layout, template_ref),
         )
     geometry_files.write_glb(
         [instances[k] for k in sorted(instances)], out_dir / "preview" / "assembly.glb"
@@ -354,6 +386,7 @@ def compile_package(request: dict[str, Any], out_dir: Path) -> dict[str, Any]:
     _write(out_dir / "assembly" / "assembly-plan.json", _json(plan))
 
     resolved["checks"] = checks + verify_package(out_dir, resolved)
+    _refuse_defects(resolved["checks"])
     found = schemas.issues("resolved-design", resolved)
     if found:
         raise RuntimeError(f"Compiler produced an invalid resolved design: {found[:5]}")

@@ -1,162 +1,43 @@
 """Dimensioned per-part technical SVGs (`drawings/<part>.svg`) and 1:1 mm Shaper Origin color-coded
 SVGs (`drawings/shaper/<part>.svg`), generated directly from the verified part DXF geometry."""
 
-import math
 from collections import defaultdict
 from html import escape
 from pathlib import Path
 from typing import Any
 
-import ezdxf
-
-from fabrication.export.settings import OUTLINE_LAYER
-
-
-def _arc_endpoints(
-    entity: Any,
-) -> tuple[tuple[float, float], tuple[float, float], float, float, float]:
-    cx, cy = float(entity.dxf.center[0]), float(entity.dxf.center[1])
-    r = float(entity.dxf.radius)
-    a0 = float(entity.dxf.start_angle) % 360.0
-    a1 = float(entity.dxf.end_angle) % 360.0
-    sweep = (a1 - a0) % 360.0
-    if sweep < 1e-9:
-        sweep = 360.0
-    p0 = (cx + r * math.cos(math.radians(a0)), cy + r * math.sin(math.radians(a0)))
-    p1 = (cx + r * math.cos(math.radians(a1)), cy + r * math.sin(math.radians(a1)))
-    return p0, p1, r, sweep, cx
-
-
-def _chain_loops_svg(entities: list[Any], part_width_mm: float) -> list[str]:
-    """Chains closed LINE/ARC contours from DXF Y-up space into SVG Y-down `<path d='...'>` strings."""
-    if not entities:
-        return []
-
-    edges: list[dict[str, Any]] = []
-    adj: dict[tuple[float, float], list[int]] = defaultdict(list)
-
-    for idx, ent in enumerate(entities):
-        kind = ent.dxftype()
-        if kind == "LINE":
-            p0 = (float(ent.dxf.start[0]), float(ent.dxf.start[1]))
-            p1 = (float(ent.dxf.end[0]), float(ent.dxf.end[1]))
-            edge_info: dict[str, Any] = {"kind": "LINE", "p0": p0, "p1": p1}
-        elif kind == "ARC":
-            p0, p1, r, sweep, _ = _arc_endpoints(ent)
-            edge_info = {"kind": "ARC", "p0": p0, "p1": p1, "r": r, "sweep": sweep}
-        else:
-            continue
-        k0 = (round(p0[0], 3), round(p0[1], 3))
-        k1 = (round(p1[0], 3), round(p1[1], 3))
-        edge_info["k0"] = k0
-        edge_info["k1"] = k1
-        edges.append(edge_info)
-        adj[k0].append(idx)
-        adj[k1].append(idx)
-
-    used: set[int] = set()
-    paths: list[str] = []
-
-    def sy(y: float) -> float:
-        return part_width_mm - y
-
-    def append_seg(
-        out_cmds: list[str], info: dict[str, Any], fwd: bool, target: tuple[float, float]
-    ) -> None:
-        if info["kind"] == "LINE":
-            out_cmds.append(f"L {target[0]:.3f} {sy(target[1]):.3f}")
-        else:
-            large = 1 if info["sweep"] > 180.0 else 0
-            # DXF ARC is CCW in Y-up -> CCW in Y-down SVG = sweep_flag 0 when forward, 1 when reversed
-            sweep_flag = 0 if fwd else 1
-            out_cmds.append(
-                f"A {info['r']:.3f} {info['r']:.3f} 0 {large} {sweep_flag} "
-                f"{target[0]:.3f} {sy(target[1]):.3f}"
-            )
-
-    for start_node in sorted(adj):
-        candidates = [ei for ei in adj[start_node] if ei not in used]
-        if not candidates:
-            continue
-        # Deterministic walk
-        first_idx = min(candidates)
-        curr_edge = edges[first_idx]
-        used.add(first_idx)
-        forward = curr_edge["k0"] == start_node
-        sp = curr_edge["p0"] if forward else curr_edge["p1"]
-        ep = curr_edge["p1"] if forward else curr_edge["p0"]
-        curr_node = curr_edge["k1"] if forward else curr_edge["k0"]
-
-        cmds: list[str] = [f"M {sp[0]:.3f} {sy(sp[1]):.3f}"]
-        append_seg(cmds, curr_edge, forward, ep)
-        guard = 0
-        while curr_node != start_node and guard <= len(edges):
-            guard += 1
-            nxt_list = [ei for ei in adj[curr_node] if ei not in used]
-            if not nxt_list:
-                break
-            nxt_idx = min(nxt_list)
-            used.add(nxt_idx)
-            nxt = edges[nxt_idx]
-            fwd = nxt["k0"] == curr_node
-            ep = nxt["p1"] if fwd else nxt["p0"]
-            curr_node = nxt["k1"] if fwd else nxt["k0"]
-            append_seg(cmds, nxt, fwd, ep)
-
-        cmds.append("Z")
-        paths.append(" ".join(cmds))
-
-    return paths
+from fabrication.export.dxf_reader import read_drawing
+from fabrication.export.settings import INSIDE_PROFILE_LAYER, OUTLINE_LAYER, number
 
 
 def extract_dxf_paths(dxf_path: Path, length_mm: float, width_mm: float) -> dict[str, Any]:
     """Parses a part's DXF into SVG Y-down path data grouped by operation layer."""
-    doc = ezdxf.readfile(dxf_path)
-    msp = doc.modelspace()
+    drawing = read_drawing(dxf_path)
 
-    outer_ents = [e for e in msp if e.dxf.layer == OUTLINE_LAYER]
-    inside_ents = [e for e in msp if e.dxf.layer == "CUT-PROFILE-INSIDE"]
-    pocket_by_layer: dict[str, list[Any]] = defaultdict(list)
-    circles: list[tuple[float, float, float, bool]] = []
-    circle_details: list[dict[str, Any]] = []
+    def paths(layer: str) -> list[str]:
+        return [c.svg_path(width_mm) for c in drawing.contours.get(layer, [])]
 
-    for e in msp:
-        layer = str(e.dxf.layer)
-        if layer.startswith("CUT-POCKET-"):
-            pocket_by_layer[layer].append(e)
-        elif e.dxftype() == "CIRCLE":
-            cx = float(e.dxf.center[0])
-            cy_svg = width_mm - float(e.dxf.center[1])
-            rad = float(e.dxf.radius)
-            is_through = layer.startswith("DRILL-THROUGH-")
-            circles.append((cx, cy_svg, rad, is_through))
-            circle_details.append(
-                {
-                    "layer": layer,
-                    "cx": cx,
-                    "cy_svg": cy_svg,
-                    "cy_cad": float(e.dxf.center[1]),
-                    "radius": rad,
-                    "through": is_through,
-                }
-            )
-
-    outer_paths = _chain_loops_svg(outer_ents, width_mm)
-    inside_paths = _chain_loops_svg(inside_ents, width_mm)
-    pocket_paths = {
-        layer: _chain_loops_svg(ents, width_mm) for layer, ents in sorted(pocket_by_layer.items())
-    }
-    circles.sort()
-    circle_details.sort(key=lambda c: (c["layer"], round(c["cx"], 3), round(c["cy_cad"], 3)))
-
+    outer = paths(OUTLINE_LAYER)
     return {
         "length_mm": length_mm,
         "width_mm": width_mm,
-        "outer_d": outer_paths[0] if outer_paths else "",
-        "inside_ds": inside_paths,
-        "pocket_ds": pocket_paths,
-        "circles": circles,
-        "circle_details": circle_details,
+        "outer_d": outer[0] if outer else "",
+        "inside_ds": paths(INSIDE_PROFILE_LAYER),
+        "pocket_ds": {
+            layer: paths(layer)
+            for layer in sorted(drawing.contours)
+            if layer.startswith("CUT-POCKET-")
+        },
+        "circle_details": [
+            {
+                "layer": h.layer,
+                "cx": h.x,
+                "cy_svg": width_mm - h.y,
+                "radius": h.radius,
+                "through": h.layer.startswith("DRILL-THROUGH-"),
+            }
+            for h in drawing.holes
+        ],
     }
 
 
@@ -236,7 +117,7 @@ def render_part_svg(
         f'  <rect x="20" y="16" width="{svg_w - 40:g}" height="68" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>',
         f'  <text x="36" y="42" font-size="16" font-weight="700" fill="#0f172a">{escape(part["partId"])} — {escape(part["name"])}</text>',
         f'  <text x="36" y="64" font-size="12" fill="#475569">'
-        f"Qty: {qty}  ·  Size: {length:g} × {width:g} × {thickness:g} mm ({escape(part['thicknessBasis'])})  ·  "
+        f"Qty: {qty}  ·  Size: {number(length)} × {number(width)} × {number(thickness)} mm ({escape(part['thicknessBasis'])})  ·  "
         f"Grain: {escape(grain)}  ·  Material: {escape(mat)}</text>",
         # Drawing frame
         f'  <rect x="20" y="{header_h + 6:g}" width="{svg_w - 40:g}" height="{draw_h + dim_bottom + 24:g}" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>',
@@ -290,7 +171,7 @@ def render_part_svg(
             f'  <line x1="{ox + 4:g}" y1="{dy_dim:g}" x2="{ox + draw_w - 4:g}" y2="{dy_dim:g}" '
             'stroke="#334155" stroke-width="1.2" marker-start="url(#arrow)" marker-end="url(#arrow)"/>',
             f'  <rect x="{ox + draw_w / 2 - 44:g}" y="{dy_dim - 10:g}" width="88" height="20" rx="4" fill="#ffffff"/>',
-            f'  <text x="{ox + draw_w / 2:g}" y="{dy_dim + 4:g}" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">{length:g} mm</text>',
+            f'  <text x="{ox + draw_w / 2:g}" y="{dy_dim + 4:g}" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">{number(length)} mm</text>',
         ]
     )
 
@@ -302,7 +183,7 @@ def render_part_svg(
             f'  <line x1="{ox + draw_w + 6:g}" y1="{oy + draw_h:g}" x2="{dx_dim + 8:g}" y2="{oy + draw_h:g}" stroke="#94a3b8" stroke-width="0.9"/>',
             f'  <line x1="{dx_dim:g}" y1="{oy + 4:g}" x2="{dx_dim:g}" y2="{oy + draw_h - 4:g}" '
             'stroke="#334155" stroke-width="1.2" marker-start="url(#arrow)" marker-end="url(#arrow)"/>',
-            f'  <text x="{dx_dim + 16:g}" y="{oy + draw_h / 2 + 4:g}" font-size="12" font-weight="700" fill="#0f172a">{width:g} mm</text>',
+            f'  <text x="{dx_dim + 16:g}" y="{oy + draw_h / 2 + 4:g}" font-size="12" font-weight="700" fill="#0f172a">{number(width)} mm</text>',
         ]
     )
 
@@ -349,11 +230,11 @@ def render_shaper_origin_svg(
     lines: list[str] = [
         f'<svg xmlns="http://www.w3.org/2000/svg" '
         f'xmlns:shaper="http://www.shapertools.com/namespaces/shaper" '
-        f'width="{length:g}mm" height="{width:g}mm" viewBox="0 0 {length:g} {width:g}">',
-        f"  <!-- EXPERIMENTAL Shaper Origin 1:1 mm export (untested on physical Origin hardware): {escape(part['partId'])} ({length:g} x {width:g} x {thickness:g} mm) -->",
+        f'width="{number(length)}mm" height="{number(width)}mm" viewBox="0 0 {number(length)} {number(width)}">',
+        f"  <!-- EXPERIMENTAL Shaper Origin 1:1 mm export (untested on physical Origin hardware): {escape(part['partId'])} ({number(length)} x {number(width)} x {number(thickness)} mm) -->",
         # Non-cutting reference guide (stock bounding box)
         '  <g id="guides">',
-        f'    <rect x="0" y="0" width="{length:g}" height="{width:g}" fill="none" stroke="#0068ff" stroke-width="0.25" shaper:cutType="guide"/>',
+        f'    <rect x="0" y="0" width="{number(length)}" height="{number(width)}" fill="none" stroke="#0068ff" stroke-width="0.25" shaper:cutType="guide"/>',
         "  </g>",
         # Exterior cut (black)
         '  <g id="exterior-cut">',
@@ -361,7 +242,7 @@ def render_shaper_origin_svg(
     if geom["outer_d"]:
         lines.append(
             f'    <path d="{geom["outer_d"]}" fill="#000000" stroke="#000000" stroke-width="0.2" '
-            f'shaper:cutType="exterior" shaper:cutDepth="{thickness:g}mm"/>'
+            f'shaper:cutType="exterior" shaper:cutDepth="{number(thickness)}mm"/>'
         )
     lines.append("  </g>")
 
@@ -370,14 +251,14 @@ def render_shaper_origin_svg(
     for inside_d in geom["inside_ds"]:
         lines.append(
             f'    <path d="{inside_d}" fill="#ffffff" stroke="#000000" stroke-width="0.2" '
-            f'shaper:cutType="interior" shaper:cutDepth="{thickness:g}mm"/>'
+            f'shaper:cutType="interior" shaper:cutDepth="{number(thickness)}mm"/>'
         )
     for c in geom["circle_details"]:
         if c["through"]:
             lines.append(
                 f'    <circle cx="{c["cx"]:.3f}" cy="{c["cy_svg"]:.3f}" r="{c["radius"]:.3f}" '
                 f'fill="#ffffff" stroke="#000000" stroke-width="0.2" '
-                f'shaper:cutType="interior" shaper:cutDepth="{thickness:g}mm"/>'
+                f'shaper:cutType="interior" shaper:cutDepth="{number(thickness)}mm"/>'
             )
     lines.append("  </g>")
 

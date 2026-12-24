@@ -31,4 +31,4 @@ def describe() -> dict[str, Any]:
     }
 
 
-RULE_SET_VERSION = "0.1.0"
+RULE_SET_VERSION = "0.2.0"

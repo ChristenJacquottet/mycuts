@@ -9,23 +9,36 @@ import math
 import struct
 import xml.etree.ElementTree as ET
 from collections import defaultdict
+from itertools import combinations
 from pathlib import Path
 from typing import Any, cast
 
 import ezdxf
 import numpy as np
 import trimesh
-from build123d import Box, Pos, import_step
+from build123d import Box, Pos, Solid, import_step
 
+from fabrication.export.dxf_reader import Drawing, read_drawing
+from fabrication.export.geometry_files import face_b_loops
 from fabrication.export.manifest_verify import verify_manifest  # noqa: F401
-from fabrication.export.settings import GLTF_ROOT, OUTLINE_LAYER
+from fabrication.export.nesting import NESTING_NOTICE
+from fabrication.export.settings import (
+    DXF_CONVENTION,
+    GLTF_ROOT,
+    INSIDE_PROFILE_LAYER,
+    OUTLINE_LAYER,
+    STOCK_LAYER,
+    number,
+)
+from fabrication.geometry.contours import Contour, deviation
+from fabrication.joints.fit import RELIEF_OFFSET_FACTOR
 from fabrication.validation import check
 
 LENGTH_TOLERANCE_MM = 1e-3
 VOLUME_RELATIVE_TOLERANCE = 1e-6
 GLB_TOLERANCE_M = 2e-3
-LOOP_MATCH_TOLERANCE_MM = 0.35
-_DOGBONE_OFFSET_FACTOR = 0.68
+CONTOUR_TOLERANCE_MM = 0.02  # far below any joint clearance, so a shifted slot cannot pass
+MIN_SEGMENT_MM = 0.01
 ROOT_ROTATION = (-math.sqrt(0.5), 0.0, 0.0, math.sqrt(0.5))  # Rx(-90 deg), x y z w
 
 
@@ -33,83 +46,50 @@ def _close(a: float, b: float, tolerance: float = LENGTH_TOLERANCE_MM) -> bool:
     return abs(a - b) <= tolerance
 
 
-def _edge_endpoints_and_extents(
-    entity: Any,
-) -> tuple[tuple[float, float], tuple[float, float], float, list[tuple[float, float]]]:
-    """Returns (start, end, length_mm, sample_extents) for a DXF LINE or ARC entity."""
-    if entity.dxftype() == "LINE":
-        p0 = (float(entity.dxf.start[0]), float(entity.dxf.start[1]))
-        p1 = (float(entity.dxf.end[0]), float(entity.dxf.end[1]))
-        return p0, p1, math.dist(p0, p1), [p0, p1]
-    cx, cy = float(entity.dxf.center[0]), float(entity.dxf.center[1])
-    r = float(entity.dxf.radius)
-    a0_deg = float(entity.dxf.start_angle) % 360.0
-    a1_deg = float(entity.dxf.end_angle) % 360.0
-    sweep_deg = (a1_deg - a0_deg) % 360.0
-    if sweep_deg < 1e-9:
-        sweep_deg = 360.0
-    a0, a1 = math.radians(a0_deg), math.radians(a1_deg)
-    p0 = (cx + r * math.cos(a0), cy + r * math.sin(a0))
-    p1 = (cx + r * math.cos(a1), cy + r * math.sin(a1))
-    arc_len = r * math.radians(sweep_deg)
-    pts = [p0, p1]
-    for cardinal in (0.0, 90.0, 180.0, 270.0):
-        delta = (cardinal - a0_deg) % 360.0
-        if 1e-7 < delta < sweep_deg - 1e-7:
-            rad = math.radians(cardinal)
-            pts.append((cx + r * math.cos(rad), cy + r * math.sin(rad)))
-    return p0, p1, arc_len, pts
-
-
-def _verify_closed_loops(
-    entities: list[Any], layer: str
-) -> tuple[list[str], list[tuple[float, float, float, float]]]:
-    """Verifies entities on `layer` are strictly LINE/ARC >= 0.01 mm forming closed loops, and
-    returns each individual loop's bounding box (min_x, min_y, max_x, max_y)."""
-    problems: list[str] = []
-    if not entities:
-        return [f"{layer} has no entities"], []
-    if any(e.dxftype() not in ("LINE", "ARC") for e in entities):
-        problems.append(f"{layer} contains entities other than LINE and ARC")
-        return problems, []
-
-    adj: dict[tuple[float, float], list[tuple[tuple[float, float], list[tuple[float, float]]]]] = (
-        defaultdict(list)
+def _convention(resolved: dict[str, Any]) -> tuple[int, ...]:
+    version = (
+        resolved.get("provenance", {})
+        .get("exportSettings", {})
+        .get("dxfConvention", {})
+        .get("version", DXF_CONVENTION["version"])
     )
-    for entity in entities:
-        p0, p1, length, pts = _edge_endpoints_and_extents(entity)
-        if length < 0.01:
-            problems.append(f"{layer} contains segments shorter than 0.01 mm")
-        k0 = (round(p0[0], 3), round(p0[1], 3))
-        k1 = (round(p1[0], 3), round(p1[1], 3))
-        adj[k0].append((k1, pts))
-        adj[k1].append((k0, pts))
+    return tuple(int(n) for n in version.split("."))
 
-    if any(len(neighbors) != 2 for neighbors in adj.values()):
-        problems.append(f"{layer} is not composed of closed contours")
-        return problems, []
 
-    visited: set[tuple[float, float]] = set()
-    loop_boxes: list[tuple[float, float, float, float]] = []
-    for node in sorted(adj):
-        if node in visited:
-            continue
-        pts_in_loop: list[tuple[float, float]] = []
-        stack = [node]
-        while stack:
-            curr = stack.pop()
-            if curr in visited:
-                continue
-            visited.add(curr)
-            for nxt, e_pts in adj[curr]:
-                pts_in_loop.extend(e_pts)
-                if nxt not in visited:
-                    stack.append(nxt)
-        xs = [p[0] for p in pts_in_loop]
-        ys = [p[1] for p in pts_in_loop]
-        loop_boxes.append((min(xs), min(ys), max(xs), max(ys)))
+def _match(found: list[Contour], expected: list[Contour]) -> list[Contour]:
+    """Expected loops with no found loop within tolerance. Each found loop is used once."""
+    remaining = list(found)
+    missing = []
+    for want in expected:
+        hit = next(
+            (
+                i
+                for i, got in enumerate(remaining)
+                if all(
+                    _close(a, b, CONTOUR_TOLERANCE_MM)
+                    for a, b in zip(got.bounds, want.bounds, strict=True)
+                )
+                and deviation(got, want) <= CONTOUR_TOLERANCE_MM
+            ),
+            None,
+        )
+        if hit is None:
+            missing.append(want)
+        else:
+            remaining.pop(hit)
+    return missing
 
-    return problems, loop_boxes
+
+def _header_problems(path: Path, want: dict[str, str]) -> list[str]:
+    header = ezdxf.readfile(path).header
+    problems = []
+    if header.get("$INSUNITS") != 4:
+        problems.append(f"$INSUNITS is {header.get('$INSUNITS')}, not 4 (mm)")
+    custom = dict(header.custom_vars)
+    for key, value in want.items():
+        if custom.get(key) != value:
+            problems.append(f"header {key} is {custom.get(key)!r}, not {value!r}")
+    return problems
 
 
 def _expected_inside_box(op: dict[str, Any]) -> tuple[float, float, float, float] | None:
@@ -123,14 +103,17 @@ def _expected_inside_box(op: dict[str, Any]) -> tuple[float, float, float, float
     db = op.get("dogboneDiameterMm")
     if db and float(db) > 0:
         r = float(db) / 2.0
-        offset = min(_DOGBONE_OFFSET_FACTOR * r, length * 0.35, width * 0.35)
+        offset = min(RELIEF_OFFSET_FACTOR * r, length * 0.35, width * 0.35)
         protrusion = max(0.0, r - offset)
         return cx, cy, length + 2.0 * protrusion, width + 2.0 * protrusion
     return cx, cy, length, width
 
 
 def verify_step(
-    package: Path, part: dict[str, Any], operations: list[dict[str, Any]] | None = None
+    package: Path,
+    part: dict[str, Any],
+    operations: list[dict[str, Any]] | None = None,
+    shape: Any = None,
 ) -> list[str]:
     path = package / part["files"]["step"]
     problems = []
@@ -139,7 +122,7 @@ def verify_step(
         problems.append("STEP does not declare millimetres")
     if f"'{part['partId']}'" not in text:
         problems.append("STEP product name does not carry the part ID")
-    shape = import_step(path)
+    shape = shape if shape is not None else import_step(path)
     expected = part["geometry"]
     if abs(shape.volume - expected["volumeMm3"]) > max(
         1.0, expected["volumeMm3"] * VOLUME_RELATIVE_TOLERANCE
@@ -185,101 +168,77 @@ def verify_step(
 
 
 def verify_dxf(
-    package: Path, part: dict[str, Any], operations: list[dict[str, Any]], identity: dict[str, Any]
+    package: Path,
+    part: dict[str, Any],
+    operations: list[dict[str, Any]],
+    identity: dict[str, Any],
+    *,
+    joined_only: bool = True,
+    solid: Solid | None = None,
 ) -> list[str]:
-    doc = ezdxf.readfile(package / part["files"]["dxf"])
-    problems = []
-    if doc.header.get("$INSUNITS") != 4:
-        problems.append(f"$INSUNITS is {doc.header.get('$INSUNITS')}, not 4 (mm)")
-    custom = dict(doc.header.custom_vars)
-    for key, value in (
-        ("MYCUTS_PART_ID", part["partId"]),
-        ("MYCUTS_BUILD_ID", identity["buildId"]),
-    ):
-        if custom.get(key) != value:
-            problems.append(f"header {key} is {custom.get(key)!r}, not {value!r}")
-    msp = doc.modelspace()
+    """Checks one part DXF against its declared operations and, when given, against the solid
+    re-imported from its STEP file, so the two manufacturing formats cannot disagree."""
+    path = package / part["files"]["dxf"]
+    problems = _header_problems(
+        path, {"MYCUTS_PART_ID": part["partId"], "MYCUTS_BUILD_ID": identity["buildId"]}
+    )
+    try:
+        drawing = read_drawing(path, joined_only=joined_only)
+    except ValueError as error:
+        return [*problems, f"DXF contours cannot be used as they are: {error}"]
+
     part_ops = [op for op in operations if op["partId"] == part["partId"]]
-    drills = [op for op in part_ops if op["type"] == "drill"]
-    inside_ops = [op for op in part_ops if op["type"] in ("profile-inside", "pocket")]
     allowed = {OUTLINE_LAYER} | {op["dxfLayer"] for op in part_ops}
-    stray = sorted({e.dxf.layer for e in msp} - allowed)
+    stray = sorted(({*drawing.contours} | {h.layer for h in drawing.holes}) - allowed)
     if stray:
         problems.append(f"entities on undeclared layers {stray}")
+    for layer, contours in sorted(drawing.contours.items()):
+        if any(s.length < MIN_SEGMENT_MM for c in contours for s in c.segments):
+            problems.append(f"{layer} contains segments shorter than {MIN_SEGMENT_MM} mm")
 
-    outline = [e for e in msp if e.dxf.layer == OUTLINE_LAYER]
-    loop_problems, outer_boxes = _verify_closed_loops(outline, OUTLINE_LAYER)
-    problems.extend(loop_problems)
-    if not loop_problems:
-        if len(outer_boxes) != 1:
-            problems.append(f"outline has {len(outer_boxes)} contours, expected 1")
-        else:
-            size = part["nominalSizeMm"]
-            min_x, min_y, max_x, max_y = outer_boxes[0]
-            if not (
-                _close(min_x, 0, 1e-2)
-                and _close(min_y, 0, 1e-2)
-                and _close(max_x, size["length"], 1e-2)
-                and _close(max_y, size["width"], 1e-2)
-            ):
-                problems.append(
-                    f"outline extents {min_x},{min_y}..{max_x},{max_y} != 0,0..{size['length']},{size['width']}"
-                )
+    outline = drawing.contours.get(OUTLINE_LAYER, [])
+    if len(outline) != 1:
+        problems.append(f"outline has {len(outline)} contours, expected 1")
+    else:
+        size = part["nominalSizeMm"]
+        want = (0.0, 0.0, size["length"], size["width"])
+        if not all(_close(a, b, 1e-2) for a, b in zip(outline[0].bounds, want, strict=True)):
+            problems.append(f"outline extents {outline[0].bounds} != {want}")
 
-    # Reconcile every internal slot / cutout / pocket loop's ACTUAL center & bounding extents
-    # against the declared operation list (catches moved, resized, or missing slots!).
-    inside_by_layer: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for op in inside_ops:
-        inside_by_layer[op["dxfLayer"]].append(op)
-    for layer, layer_ops in sorted(inside_by_layer.items()):
-        ents = [e for e in msp if e.dxf.layer == layer]
-        p_err, found_boxes = _verify_closed_loops(ents, layer)
-        problems.extend(p_err)
-        if p_err:
-            continue
-        if len(found_boxes) != len(layer_ops):
-            problems.append(
-                f"{layer} has {len(found_boxes)} closed loops, expected {len(layer_ops)}"
-            )
-            continue
-        actual_loops = sorted(
-            ((bx0 + bx1) / 2.0, (by0 + by1) / 2.0, bx1 - bx0, by1 - by0)
-            for bx0, by0, bx1, by1 in found_boxes
-        )
-        expected_loops = [
-            box for box in (_expected_inside_box(op) for op in layer_ops) if box is not None
+    inside_ops: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for op in part_ops:
+        if op["type"] in ("profile-inside", "pocket"):
+            inside_ops[op["dxfLayer"]].append(op)
+    for layer, layer_ops in sorted(inside_ops.items()):
+        found = [
+            ((x0 + x1) / 2.0, (y0 + y1) / 2.0, x1 - x0, y1 - y0)
+            for x0, y0, x1, y1 in (c.bounds for c in drawing.contours.get(layer, []))
         ]
-        if len(expected_loops) == len(layer_ops):
-            # Greedy nearest-neighbor 1-to-1 matching within tight coordinate & extent tolerance
-            remaining = list(actual_loops)
-            for exp_cx, exp_cy, exp_sx, exp_sy in sorted(expected_loops):
-                matched_idx: int | None = None
-                for idx, (acx, acy, asx, asy) in enumerate(remaining):
-                    if (
-                        abs(acx - exp_cx) <= LOOP_MATCH_TOLERANCE_MM
-                        and abs(acy - exp_cy) <= LOOP_MATCH_TOLERANCE_MM
-                        and abs(asx - exp_sx) <= LOOP_MATCH_TOLERANCE_MM
-                        and abs(asy - exp_sy) <= LOOP_MATCH_TOLERANCE_MM
-                    ):
-                        matched_idx = idx
-                        break
-                if matched_idx is None:
-                    problems.append(
-                        f"{layer} missing/mismatched loop near ({exp_cx:.2f}, {exp_cy:.2f}) "
-                        f"expected size {exp_sx:.2f}x{exp_sy:.2f} mm"
-                    )
-                else:
-                    remaining.pop(matched_idx)
+        if len(found) != len(layer_ops):
+            problems.append(f"{layer} has {len(found)} closed loops, expected {len(layer_ops)}")
+            continue
+        for op in layer_ops:
+            box = _expected_inside_box(op)
+            if box is None:
+                continue
+            hit = next(
+                (
+                    f
+                    for f in found
+                    if all(_close(a, b, CONTOUR_TOLERANCE_MM) for a, b in zip(f, box, strict=True))
+                ),
+                None,
+            )
+            if hit is None:
+                problems.append(
+                    f"{layer} missing/mismatched loop near ({box[0]:.2f}, {box[1]:.2f}) "
+                    f"expected size {box[2]:.2f}x{box[3]:.2f} mm"
+                )
+            else:
+                found.remove(hit)
 
     circles = sorted(
-        (
-            e.dxf.layer,
-            round(e.dxf.center[0], 4),
-            round(e.dxf.center[1], 4),
-            round(e.dxf.radius * 2, 4),
-        )
-        for e in msp
-        if e.dxftype() == "CIRCLE"
+        (h.layer, round(h.x, 4), round(h.y, 4), round(h.radius * 2, 4)) for h in drawing.holes
     )
     expected = sorted(
         (
@@ -288,10 +247,112 @@ def verify_dxf(
             round(op["centerMm"][1], 4),
             round(op["diameterMm"], 4),
         )
-        for op in drills
+        for op in part_ops
+        if op["type"] == "drill"
     )
     if circles != expected:
         problems.append(f"drill circles {circles} != operations {expected}")
+
+    if solid is not None and not problems:
+        solid_outline, openings = face_b_loops(solid)
+        on_face_b = [
+            c
+            for layer, contours in drawing.contours.items()
+            if layer == INSIDE_PROFILE_LAYER or layer.endswith("-FACE-B")
+            for c in contours
+        ]
+        if _match(outline, [solid_outline]):
+            problems.append("DXF outline differs from the STEP solid")
+        if len(on_face_b) != len(openings) or _match(on_face_b, openings):
+            problems.append("DXF openings differ from the STEP solid")
+    return problems
+
+
+def verify_sheets(package: Path, resolved: dict[str, Any]) -> dict[str, list[str]]:
+    """Re-opens every nested sheet and re-measures it: right pieces, right shapes, nothing outside
+    the edge margin, and at least the stated gap between every two parts."""
+    nesting = resolved["nesting"]
+    problems: dict[str, list[str]] = {"layout": []}
+    layout = problems["layout"]
+    parts = {p["partId"]: p for p in resolved["parts"] if p["process"] == "sheet-cnc"}
+    placements = {p["instanceId"]: p for p in nesting["placements"]}
+    wanted = sorted(i["instanceId"] for p in parts.values() for i in p["instances"])
+    if sorted([*placements, *nesting["unplacedInstanceIds"]]) != wanted:
+        layout.append("sheet placements do not account for every piece exactly once")
+    cutter, spacing = nesting["cutterDiameterMm"], nesting["partSpacingMm"]
+    chosen = resolved["parameters"].get("cutterDiameterMm")
+    if chosen is not None and chosen["value"] != cutter:
+        layout.append(f"laid out for a {cutter} mm bit, but the design uses {chosen['value']} mm")
+    if min(spacing, nesting["edgeMarginMm"]) < cutter:
+        layout.append("the gap between parts or at the sheet edge is narrower than the bit")
+    length, width = nesting["sheetSizeMm"]["length"], nesting["sheetSizeMm"]["width"]
+    margin = nesting["edgeMarginMm"] - CONTOUR_TOLERANCE_MM
+
+    sources: dict[str, Drawing] = {}
+    outlines: dict[int, list[tuple[float, float, float, float]]] = defaultdict(list)
+    seen: list[str] = []
+    for file in nesting["files"]:
+        found = problems.setdefault(file["path"], [])
+        path = package / file["path"]
+        found += _header_problems(path, {"MYCUTS_BUILD_ID": resolved["identity"]["buildId"]})
+        try:
+            sheet = read_drawing(path, joined_only=True)
+        except ValueError as error:
+            found.append(f"DXF contours cannot be used as they are: {error}")
+            continue
+        stock = sheet.contours.pop(STOCK_LAYER, [])
+        if [tuple(round(v, 3) for v in c.bounds) for c in stock] != [
+            (0.0, 0.0, round(length, 3), round(width, 3))
+        ]:
+            found.append(f"stock rectangle is not {length} x {width} mm at the origin")
+
+        want: dict[str, list[Contour]] = defaultdict(list)
+        want_holes = []
+        for instance_id in file["instanceIds"]:
+            seen.append(instance_id)
+            at = placements[instance_id]
+            part = parts[at["partId"]]
+            if at["partId"] not in sources:
+                try:
+                    sources[at["partId"]] = read_drawing(
+                        package / part["files"]["dxf"], joined_only=True
+                    )
+                except ValueError as error:
+                    found.append(f"{part['files']['dxf']} cannot be compared: {error}")
+                    sources[at["partId"]] = Drawing({}, ())
+            source, x, y = sources[at["partId"]], at["xMm"], at["yMm"]
+            box_width = part["nominalSizeMm"]["width"]
+            for layer, contours in source.contours.items():
+                want[layer] += [c.placed(x, y, at["rotated"], box_width) for c in contours]
+            for h in source.holes:
+                hx, hy = (x + box_width - h.y, y + h.x) if at["rotated"] else (x + h.x, y + h.y)
+                want_holes.append((h.layer, round(hx, 3), round(hy, 3), round(h.radius, 3)))
+        got_holes = [
+            (h.layer, round(h.x, 3), round(h.y, 3), round(h.radius, 3)) for h in sheet.holes
+        ]
+        if set(sheet.contours) != set(want) or any(
+            len(sheet.contours[layer]) != len(loops) or _match(sheet.contours[layer], loops)
+            for layer, loops in want.items()
+        ):
+            found.append("contours differ from the part DXFs at their recorded placements")
+        if sorted(got_holes) != sorted(want_holes):
+            found.append("holes differ from the part DXFs at their recorded placements")
+        outlines[file["sheetNumber"]] += [c.bounds for c in sheet.contours.get(OUTLINE_LAYER, [])]
+    if sorted(seen) != sorted(placements):
+        layout.append("sheet files do not contain every placed piece exactly once")
+
+    for sheet_number, boxes in sorted(outlines.items()):
+        for x0, y0, x1, y1 in boxes:
+            if min(x0, y0, length - x1, width - y1) < margin:
+                layout.append(
+                    f"sheet {sheet_number}: a part crosses the {nesting['edgeMarginMm']} mm edge"
+                )
+        for a, b in combinations(boxes, 2):
+            gap = max(b[0] - a[2], a[0] - b[2], b[1] - a[3], a[1] - b[3])
+            if gap < spacing - CONTOUR_TOLERANCE_MM:
+                layout.append(
+                    f"sheet {sheet_number}: two parts are {gap:.2f} mm apart, not {spacing} mm"
+                )
     return problems
 
 
@@ -301,16 +362,20 @@ def dxf_signature(path: Path) -> dict[str, Any]:
     not reproducible; this signature is (SPEC §9.6, semantic reproducibility)."""
     doc = ezdxf.readfile(path)
     entities = []
+    e: Any
     for e in doc.modelspace():
         attrs = {
             k: e.dxf.get(k)
             for k in ("start", "end", "center", "radius", "start_angle", "end_angle")
             if e.dxf.hasattr(k)
         }
-        rounded = {
+        rounded: dict[str, Any] = {
             k: [round(c, 5) for c in v] if hasattr(v, "__iter__") else round(v, 5)
             for k, v in attrs.items()
         }
+        if e.dxftype() == "LWPOLYLINE":
+            rounded["closed"] = e.closed
+            rounded["vertices"] = [[round(c, 5) for c in v] for v in e.get_points("xyb")]
         entities.append([e.dxftype(), e.dxf.layer, sorted(rounded.items())])
     return {
         "units": doc.header.get("$INSUNITS"),
@@ -410,18 +475,23 @@ def verify_tables(package: Path, resolved: dict[str, Any]) -> list[str]:
     by_part = {row["part_id"]: row for row in bom}
     if set(by_part) != {p["partId"] for p in resolved["parts"]}:
         problems.append("bom.csv parts differ from the resolved parts")
+    if len(by_part) != len(bom):
+        problems.append("bom.csv lists a part more than once")
     for p in resolved["parts"]:
         row = by_part.get(p["partId"])
         if row and (
             int(row["quantity"]) != len(p["instances"]) or int(row["quantity"]) != p["quantity"]
         ):
             problems.append(f"bom.csv quantity for {p['partId']} does not match its instances")
-        if row and float(row["length_mm"]) != p["nominalSizeMm"]["length"]:
-            problems.append(f"bom.csv length for {p['partId']} does not match the part")
+        for side in ("length", "width", "thickness"):
+            if row and not _close(float(row[f"{side}_mm"]), p["nominalSizeMm"][side]):
+                problems.append(f"bom.csv {side} for {p['partId']} does not match the part")
     hardware = list(
         csv.DictReader(io.StringIO((package / "hardware.csv").read_text(encoding="utf-8")))
     )
     rows = {row["hardware_id"]: row for row in hardware}
+    if len(rows) != len(hardware):
+        problems.append("hardware.csv lists an item more than once")
     for line in resolved["hardware"]:
         row = rows.pop(line["hardwareId"], None)
         want = "unknown" if line["requiredQuantity"] is None else str(line["requiredQuantity"])
@@ -441,12 +511,8 @@ def verify_drawings(package: Path, resolved: dict[str, Any]) -> list[str]:
     """Verifies per-part SVGs, Shaper Origin SVGs, and sheet-estimate.svg. Backward-compatible
     with legacy 0.1.0 packages that predate generated drawings."""
     problems: list[str] = []
-    conv_version = (
-        resolved.get("provenance", {})
-        .get("exportSettings", {})
-        .get("dxfConvention", {})
-        .get("version", "0.2.0")
-    )
+    convention = _convention(resolved)
+    has_drawings = convention >= (0, 2, 0)
     sheet_parts = [p for p in resolved["parts"] if p["process"] == "sheet-cnc"]
     for part in sheet_parts:
         size = part["nominalSizeMm"]
@@ -462,7 +528,7 @@ def verify_drawings(package: Path, resolved: dict[str, Any]) -> list[str]:
                         problems.append(f"{svg_rel} is not a valid SVG with viewBox")
                 except ET.ParseError as exc:
                     problems.append(f"{svg_rel} XML parse error: {exc}")
-        elif conv_version != "0.1.0":
+        elif has_drawings:
             problems.append(f"{part['partId']} is missing files.svg declaration")
 
         shaper_rel = part["files"].get("shaperSvg")
@@ -473,19 +539,19 @@ def verify_drawings(package: Path, resolved: dict[str, Any]) -> list[str]:
             else:
                 try:
                     root = ET.fromstring(shaper_path.read_text(encoding="utf-8"))
-                    want_w = f"{size['length']:g}mm"
-                    want_h = f"{size['width']:g}mm"
+                    want_w = f"{number(size['length'])}mm"
+                    want_h = f"{number(size['width'])}mm"
                     if root.attrib.get("width") != want_w or root.attrib.get("height") != want_h:
                         problems.append(
                             f"{shaper_rel} size {root.attrib.get('width')}x{root.attrib.get('height')} != {want_w}x{want_h}"
                         )
                 except ET.ParseError as exc:
                     problems.append(f"{shaper_rel} XML parse error: {exc}")
-        elif conv_version != "0.1.0":
+        elif has_drawings:
             problems.append(f"{part['partId']} is missing files.shaperSvg declaration")
 
     nest_path = package / "drawings" / "sheet-estimate.svg"
-    if sheet_parts and (conv_version != "0.1.0" or nest_path.exists()):
+    if sheet_parts and (has_drawings or nest_path.exists()):
         if not nest_path.is_file():
             problems.append("drawings/sheet-estimate.svg is missing")
         else:
@@ -496,8 +562,9 @@ def verify_drawings(package: Path, resolved: dict[str, Any]) -> list[str]:
                     problems.append("drawings/sheet-estimate.svg is not a valid SVG")
             except ET.ParseError as exc:
                 problems.append(f"drawings/sheet-estimate.svg XML parse error: {exc}")
-            if "Nesting estimate only" not in text:
-                problems.append("drawings/sheet-estimate.svg is missing the ADR-008 disclaimer")
+            notice = NESTING_NOTICE if convention >= (0, 3, 0) else "Nesting estimate only"
+            if notice not in text:
+                problems.append("drawings/sheet-estimate.svg is missing its layout notice")
             for part in sheet_parts:
                 for inst in part["instances"]:
                     if inst["instanceId"] not in text:
@@ -507,7 +574,7 @@ def verify_drawings(package: Path, resolved: dict[str, Any]) -> list[str]:
 
     part_map_path = package / "preview" / "part-map.json"
     viewer_path = package / "preview" / "viewer.html"
-    if conv_version != "0.1.0" or part_map_path.exists():
+    if has_drawings or part_map_path.exists():
         if not part_map_path.is_file():
             problems.append("preview/part-map.json is missing")
         else:
@@ -523,7 +590,7 @@ def verify_drawings(package: Path, resolved: dict[str, Any]) -> list[str]:
                     )
             except Exception as exc:  # noqa: BLE001
                 problems.append(f"preview/part-map.json is invalid JSON ({exc})")
-    if conv_version != "0.1.0" or viewer_path.exists():
+    if has_drawings or viewer_path.exists():
         if not viewer_path.is_file():
             problems.append("preview/viewer.html is missing")
         else:
@@ -542,11 +609,18 @@ def verify_package(package: Path, resolved: dict[str, Any]) -> list[dict[str, An
     identity = resolved["identity"]
     step_problems: dict[str, list[str]] = {}
     dxf_problems: dict[str, list[str]] = {}
+    joined_only = _convention(resolved) >= (0, 3, 0)
     for part in resolved["parts"]:
-        step_problems[part["partId"]] = verify_step(package, part, resolved["operations"])
+        shape = import_step(package / part["files"]["step"])
+        step_problems[part["partId"]] = verify_step(package, part, resolved["operations"], shape)
         if part["files"]["dxf"]:
             dxf_problems[part["partId"]] = verify_dxf(
-                package, part, resolved["operations"], identity
+                package,
+                part,
+                resolved["operations"],
+                identity,
+                joined_only=joined_only,
+                solid=shape.solid(),
             )
     glb_problems = verify_glb(package, resolved)
     table_problems = verify_tables(package, resolved)
@@ -575,6 +649,19 @@ def verify_package(package: Path, resolved: dict[str, Any]) -> list[dict[str, An
             gates=[] if ok else ["manufacturing"],
         )
 
+    sheet_checks = []
+    if resolved.get("nesting"):
+        sheet_checks.append(
+            result(
+                "export.sheets-roundtrip",
+                verify_sheets(package, resolved),
+                "Every nested sheet DXF was",
+                "artifact",
+            )
+        )
+    elif joined_only and dxf_problems:
+        drawing_problems.append("resolved-design.json has no nested sheet layout")
+
     return [
         result("export.step-roundtrip", step_problems, "Every STEP file was", "artifact"),
         result("export.dxf-roundtrip", dxf_problems, "Every DXF file was", "artifact"),
@@ -591,4 +678,5 @@ def verify_package(package: Path, resolved: dict[str, Any]) -> list[dict[str, An
             "Dimensioned part SVGs, Shaper Origin SVGs, and sheet-estimate.svg were",
             "artifact",
         ),
+        *sheet_checks,
     ]

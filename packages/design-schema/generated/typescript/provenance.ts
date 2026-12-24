@@ -75,6 +75,17 @@ export interface ExportSettings {
   dxfVersion: string;
   dxfConvention: VersionedRef;
   cutterCompensation: "none-applied";
+  /**
+   * How contours are drawn, from DXF convention 0.3.0 on. Absent in older packages.
+   */
+  dxfContours?: "closed-lwpolyline-with-bulge-arcs";
+  /**
+   * Room left on nested sheets beyond the bit itself. Absent before DXF convention 0.3.0.
+   */
+  nesting?: {
+    toolClearanceMm: number;
+    minimumEdgeMarginMm: number;
+  };
   gltf: {
     unit: "m";
     upAxis: "+Y";

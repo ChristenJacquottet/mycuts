@@ -14,6 +14,7 @@ from conftest import make_request, reference_spec, template_spec
 
 from fabrication.compiler.pipeline import compile_package
 from fabrication.export.manifest_verify import verify_manifest
+from fabrication.export.nesting import NESTING_NOTICE
 from fabrication.export.verify import verify_dxf, verify_package, verify_step
 from fabrication.protocol import schemas
 from fabrication.protocol.canonical import sha256_hex
@@ -41,7 +42,9 @@ def _build_and_verify(spec: dict, out: Path) -> dict:
 def test_monitor_riser_compiles_with_dogbone_joinery_fit_coupon_and_drawings(
     tmp_path: Path,
 ) -> None:
-    spec = template_spec("riser.monitor.v1", "fixtures/accepted/default-900.design-spec.json")
+    spec = template_spec(
+        "riser.monitor.v1", "fixtures/accepted/default-900.design-spec.json", "0.2.0"
+    )
     pkg = tmp_path / "riser"
     resolved = _build_and_verify(spec, pkg)
 
@@ -67,21 +70,23 @@ def test_monitor_riser_compiles_with_dogbone_joinery_fit_coupon_and_drawings(
 
     # Every TabAndSlotJoint must derive real profile-inside CNC operations with dogboneDiameterMm
     joint_ops = [op for op in resolved["operations"] if op["source"]["kind"] == "joint"]
-    assert len(joint_ops) == 9  # 6 top-deck + 1 side-leg + 1 back-rail + 1 fit-coupon-slot
+    assert len(joint_ops) == 12  # 6 top-deck + 1 side-leg + 1 back-rail + 4 fit-coupon-slot
     assert all(
-        op["type"] == "profile-inside" and op["dogboneDiameterMm"] == 6.35 for op in joint_ops
+        op["type"] == "profile-inside" and op["dogboneDiameterMm"] == 6.65 for op in joint_ops
     )
 
     # Drawings & nesting estimate generated and honest
     nest_svg = (pkg / "drawings" / "sheet-estimate.svg").read_text(encoding="utf-8")
-    assert "Nesting estimate only" in nest_svg
+    assert NESTING_NOTICE in nest_svg
     assert "fit-coupon-slot" in nest_svg and "fit-coupon-tab" in nest_svg
     shaper_svg = (pkg / "drawings" / "shaper" / "top-deck.svg").read_text(encoding="utf-8")
     assert "EXPERIMENTAL" in shaper_svg
     assert 'width="900mm"' in shaper_svg
 
     # Without fit coupon, center divider, or rear notch
-    spec2 = template_spec("riser.monitor.v1", "fixtures/accepted/default-900.design-spec.json")
+    spec2 = template_spec(
+        "riser.monitor.v1", "fixtures/accepted/default-900.design-spec.json", "0.2.0"
+    )
     spec2["parameters"]["includeFitCoupon"] = False
     spec2["parameters"]["centerDivider"] = False
     spec2["parameters"]["rearCableNotch"] = False
@@ -94,7 +99,9 @@ def test_displaced_or_removed_slot_and_uncut_step_fail_independent_verification(
 ) -> None:
     """Deliberate tamper tests proving verify_dxf checks real slot coordinates/sizes (not just
     loop counts) and verify_step probes the re-imported 3D STEP solid at declared slot centers."""
-    spec = template_spec("riser.monitor.v1", "fixtures/accepted/default-900.design-spec.json")
+    spec = template_spec(
+        "riser.monitor.v1", "fixtures/accepted/default-900.design-spec.json", "0.2.0"
+    )
     pkg = tmp_path / "riser-base"
     resolved = _build_and_verify(spec, pkg)
     top_part = next(p for p in resolved["parts"] if p["partId"] == "top-deck")
@@ -105,17 +112,11 @@ def test_displaced_or_removed_slot_and_uncut_step_fail_independent_verification(
     dxf_path = displaced_pkg / "parts" / "top-deck.dxf"
     doc = ezdxf.readfile(dxf_path)
     msp = doc.modelspace()
-    # Shift all CUT-PROFILE-INSIDE entities whose X < 150 (left-rear/front leg slots) by +8 mm
+    # Shift the CUT-PROFILE-INSIDE slots whose X < 150 (left-rear/front leg slots) by +8 mm
     shifted = 0
     for e in msp:
-        if e.dxf.layer != "CUT-PROFILE-INSIDE":
-            continue
-        if e.dxftype() == "LINE" and e.dxf.start[0] < 150 and e.dxf.end[0] < 150:
-            e.dxf.start = (e.dxf.start[0] + 8.0, e.dxf.start[1], 0)
-            e.dxf.end = (e.dxf.end[0] + 8.0, e.dxf.end[1], 0)
-            shifted += 1
-        elif e.dxftype() == "ARC" and e.dxf.center[0] < 150:
-            e.dxf.center = (e.dxf.center[0] + 8.0, e.dxf.center[1], 0)
+        if e.dxf.layer == "CUT-PROFILE-INSIDE" and max(x for x, _ in e.get_points("xy")) < 150:
+            e.translate(8.0, 0, 0)
             shifted += 1
     assert shifted > 0
     doc.saveas(dxf_path)
@@ -154,10 +155,7 @@ def test_displaced_or_removed_slot_and_uncut_step_fail_independent_verification(
         e
         for e in msp2
         if e.dxf.layer == "CUT-PROFILE-INSIDE"
-        and (
-            (e.dxftype() == "LINE" and e.dxf.start[0] < 150 and e.dxf.start[1] < 130)
-            or (e.dxftype() == "ARC" and e.dxf.center[0] < 150 and e.dxf.center[1] < 130)
-        )
+        and all(x < 150 and y < 130 for x, y in e.get_points("xy"))
     ]
     assert to_del
     for e in to_del:
@@ -196,12 +194,20 @@ def test_fixed_desk_remains_regression_control_for_customer_drilling_and_v010_co
     legacy = tmp_path / "legacy-010"
     shutil.copytree(pkg, legacy)
     shutil.rmtree(legacy / "drawings")
+    shutil.rmtree(legacy / "sheets")
+    for path in (legacy / "parts").glob("*.dxf"):  # older conventions drew loose lines and arcs
+        doc = ezdxf.readfile(path)
+        for e in list(doc.modelspace().query("LWPOLYLINE")):
+            e.explode()
+        assert not doc.modelspace().query("LWPOLYLINE")
+        doc.saveas(path)
     (legacy / "preview" / "part-map.json").unlink(missing_ok=True)
     (legacy / "preview" / "viewer.html").unlink(missing_ok=True)
     res_legacy = json.loads((legacy / "resolved-design.json").read_text(encoding="utf-8"))
     prov_legacy = json.loads((legacy / "provenance.json").read_text(encoding="utf-8"))
     res_legacy["provenance"]["exportSettings"]["dxfConvention"]["version"] = "0.1.0"
     prov_legacy["exportSettings"]["dxfConvention"]["version"] = "0.1.0"
+    del res_legacy["nesting"]
     for p in res_legacy["parts"]:
         p["files"].pop("svg", None)
         p["files"].pop("shaperSvg", None)
@@ -215,7 +221,7 @@ def test_fixed_desk_remains_regression_control_for_customer_drilling_and_v010_co
     manifest["artifacts"] = [
         a
         for a in manifest["artifacts"]
-        if not a["path"].startswith("drawings/")
+        if not a["path"].startswith(("drawings/", "sheets/"))
         and a["path"] not in ("preview/part-map.json", "preview/viewer.html")
     ]
     for a in manifest["artifacts"]:

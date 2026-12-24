@@ -2,9 +2,11 @@
 
 from typing import Any
 
-DXF_CONVENTION = {"id": "mycuts.dxf-operations", "version": "0.2.0"}
+DXF_CONVENTION = {"id": "mycuts.dxf-operations", "version": "0.3.0"}
 OUTLINE_LAYER = "CUT-PROFILE-OUTSIDE"
 INSIDE_PROFILE_LAYER = "CUT-PROFILE-INSIDE"
+# The stock rectangle on nested sheets. It is there to line up the job, never to cut.
+STOCK_LAYER = "REFERENCE-STOCK-DO-NOT-CUT"
 GLTF_ROOT = "assembly"
 
 EXPORT_SETTINGS: dict[str, Any] = {
@@ -13,6 +15,9 @@ EXPORT_SETTINGS: dict[str, Any] = {
     "dxfVersion": "AC1027",
     "dxfConvention": DXF_CONVENTION,
     "cutterCompensation": "none-applied",
+    "dxfContours": "closed-lwpolyline-with-bulge-arcs",
+    # Assumptions, not shop rules: room beyond the bit between parts, and a border for clamps.
+    "nesting": {"toolClearanceMm": 3.0, "minimumEdgeMarginMm": 15.0},
     "gltf": {
         "unit": "m",
         "upAxis": "+Y",
@@ -24,8 +29,8 @@ EXPORT_SETTINGS: dict[str, Any] = {
 
 
 def number(value: float) -> str:
-    """Shortest decimal form for layer names and tables: 60 -> '60', 3.5 -> '3.5'."""
-    return f"{round(value, 6):g}"
+    """Shortest form to the micrometre for names and tables: 60 -> '60', 1150.333 -> '1150.333'."""
+    return f"{value:.3f}".rstrip("0").rstrip(".")
 
 
 def drill_layer(diameter_mm: float, through: bool, depth_mm: float | None, face: str) -> str:

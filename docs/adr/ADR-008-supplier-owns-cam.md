@@ -1,6 +1,6 @@
 # ADR-008: Supplier owns final CAM and nesting in the pilot
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by ADR-023, which adds suggested nested sheets and leaves CAM with the operator
 - **Date:** 2026-11-02
 - **Relates to:** SPEC.md §10.4, §11.7, §14.2, §18.7, source [S05]
 

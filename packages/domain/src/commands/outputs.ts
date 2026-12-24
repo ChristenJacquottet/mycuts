@@ -165,6 +165,16 @@ export async function generateBom(ports: Ports, input: { projectId: string; revi
       instances: p.instances.map((i) => i.instanceId),
     })),
     hardware: resolved.hardware,
+    sheetLayout: resolved.nesting
+      ? {
+          sheets: resolved.nesting.sheetCount,
+          sheet: resolved.nesting.sheetLabel,
+          sheetSizeMm: resolved.nesting.sheetSizeMm,
+          cutterDiameterMm: resolved.nesting.cutterDiameterMm,
+          files: resolved.nesting.files.map((f) => f.path),
+          unplaced: resolved.nesting.unplacedInstanceIds,
+        }
+      : null,
     note: "Engineering quantities only. Null quantities are required unknowns, not zero. Prices and availability are sourcing records and are not part of this list.",
   };
 }

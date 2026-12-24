@@ -114,6 +114,7 @@ class PartDefinition:
     notches: tuple[Notch, ...] = ()
     corner_radius_mm: float = 0.0
     rounded_corners: tuple[bool, bool, bool, bool] = (True, True, True, True)  # BL, BR, TR, TL
+    test_piece: bool = False  # cut to try the fit, not part of the furniture
 
 
 @dataclass(frozen=True)

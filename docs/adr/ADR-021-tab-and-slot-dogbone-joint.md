@@ -1,6 +1,6 @@
 # ADR-021: CNC tab-and-slot joinery with dogbone corner relief
 
-- **Status:** Accepted for software; physical fit coupon and load testing pending (ADR-012)
+- **Status:** Accepted for software; physical fit coupon and load testing pending (ADR-012); relief size, clearance, coupon, and glue amended by ADR-022
 - **Date:** 2026-12-01
 - **Relates to:** SPEC.md §13.3, §29.5; ADR-012, ADR-016, ADR-018
 

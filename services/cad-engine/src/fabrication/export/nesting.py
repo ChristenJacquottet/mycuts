@@ -1,7 +1,9 @@
-"""Deterministic 2D sheet-nesting estimator (MaxRects Best Short Side Fit) and workshop SVG renderer.
+"""Lays sheet-cut parts out on the smallest cut of stock that holds them (ADR-023).
 
-Preserves ADR-008: this is an early material-use estimate only; the fabricator owns final CAM,
-nesting, workholding, and toolpaths.
+Coordinates are millimetres with the sheet's lower-left corner at the origin, y up, and face grain
+along the sheet's length. Every gap leaves room for the bit plus a stated clearance. When a part
+cannot be placed with that room it is reported, never squeezed in. This is a suggested layout: the
+person running the machine still owns hold-down, feeds, and toolpaths (ADR-008).
 """
 
 from dataclasses import dataclass
@@ -9,14 +11,17 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
-from fabrication.export.drawings import extract_dxf_paths
+from fabrication.export.dxf_reader import read_drawing
+from fabrication.export.settings import EXPORT_SETTINGS, INSIDE_PROFILE_LAYER, OUTLINE_LAYER
+from fabrication.geometry.contours import Contour, Point
 
 DEFAULT_SHEET_LENGTH_MM = 2438.4  # 8 ft
 DEFAULT_SHEET_WIDTH_MM = 1219.2  # 4 ft
-DEFAULT_KERF_MM = 6.35  # 1/4 in router bit
-DEFAULT_MARGIN_MM = 15.0
+DEFAULT_CUTTER_MM = 6.35  # assumed 1/4 in bit for templates that do not take one
 
-ADR_008_BANNER = "Nesting estimate only — shop owns final CAM, workholding, and toolpaths (ADR-008)"
+NESTING_NOTICE = (
+    "Suggested layout, not a toolpath: check size, hold-down, tabs, and feeds in your CAM (ADR-023)"
+)
 
 _PALETTE = [
     ("#f3e3c8", "#9a6b2f"),
@@ -28,6 +33,24 @@ _PALETTE = [
 ]
 
 
+def part_spacing(cutter_mm: float) -> float:
+    """Gap between part outlines: one bit width plus clearance, so cutting one part cannot nick
+    the next even when the stock or the bit is slightly off."""
+    return cutter_mm + float(EXPORT_SETTINGS["nesting"]["toolClearanceMm"])
+
+
+def edge_margin(cutter_mm: float) -> float:
+    """Border kept free of parts, never narrower than the bit needs to stay on the sheet."""
+    return max(float(EXPORT_SETTINGS["nesting"]["minimumEdgeMarginMm"]), part_spacing(cutter_mm))
+
+
+@dataclass(frozen=True)
+class Sheet:
+    label: str
+    length_mm: float
+    width_mm: float
+
+
 @dataclass(frozen=True)
 class NestItem:
     part_id: str
@@ -37,6 +60,7 @@ class NestItem:
     width_mm: float
     grain: str | None
     dxf_path: Path | None = None
+    test_piece: bool = False
 
 
 @dataclass(frozen=True)
@@ -45,24 +69,100 @@ class PlacedItem:
     sheet_index: int
     x_mm: float
     y_mm: float
-    placed_length_mm: float
-    placed_width_mm: float
     rotated: bool
+
+    @property
+    def placed_length_mm(self) -> float:
+        return self.item.width_mm if self.rotated else self.item.length_mm
+
+    @property
+    def placed_width_mm(self) -> float:
+        return self.item.length_mm if self.rotated else self.item.width_mm
+
+    def locate(self, p: Point) -> Point:
+        """A part-local point on the sheet. Rotated parts turn +90 degrees and are never mirrored."""
+        if self.rotated:
+            return (self.x_mm + self.item.width_mm - p[1], self.y_mm + p[0])
+        return (self.x_mm + p[0], self.y_mm + p[1])
+
+    def place(self, contour: Contour) -> Contour:
+        return contour.placed(self.x_mm, self.y_mm, self.rotated, self.item.width_mm)
+
+
+@dataclass(frozen=True)
+class SheetFile:
+    """One DXF to run. Fit coupons get their own file on the same origin, so they can be cut
+    first from the clamped sheet without cutting any furniture."""
+
+    path: str
+    sheet_index: int
+    purpose: str
+    placements: tuple[PlacedItem, ...]
 
 
 @dataclass(frozen=True)
 class SheetLayout:
-    sheet_length_mm: float
-    sheet_width_mm: float
-    kerf_mm: float
+    sheet: Sheet
+    cutter_mm: float
+    spacing_mm: float
     margin_mm: float
     sheet_count: int
     placements: tuple[PlacedItem, ...]
-    total_part_area_mm2: float
-    total_sheet_area_mm2: float
-    utilization_pct: float
-    waste_pct: float
-    fits_compact_sheet: str | None
+    unplaced: tuple[NestItem, ...]
+
+    @property
+    def coverage_pct(self) -> float:
+        """Share of the sheet inside part bounding boxes. Not a yield: holes count as covered."""
+        used = sum(p.item.length_mm * p.item.width_mm for p in self.placements)
+        total = self.sheet_count * self.sheet.length_mm * self.sheet.width_mm
+        return round(100.0 * used / total, 1) if total else 0.0
+
+    @property
+    def files(self) -> tuple[SheetFile, ...]:
+        out = []
+        for i in range(self.sheet_count):
+            on_sheet = [p for p in self.placements if p.sheet_index == i]
+            for purpose, suffix, wanted in (
+                ("fit-coupon", "-fit-coupon", True),
+                ("parts", "", False),
+            ):
+                group = tuple(p for p in on_sheet if p.item.test_piece is wanted)
+                if group:
+                    out.append(SheetFile(f"sheets/sheet-{i + 1}{suffix}.dxf", i, purpose, group))
+        return tuple(out)
+
+    def record(self) -> dict[str, Any]:
+        """The layout as resolved-design.json states it, so a reader can recheck every gap."""
+        return {
+            "sheetLabel": self.sheet.label,
+            "sheetSizeMm": {"length": self.sheet.length_mm, "width": self.sheet.width_mm},
+            "sheetCount": self.sheet_count,
+            "cutterDiameterMm": self.cutter_mm,
+            "partSpacingMm": round(self.spacing_mm, 4),
+            "edgeMarginMm": round(self.margin_mm, 4),
+            "boundingBoxCoveragePct": self.coverage_pct,
+            "files": [
+                {
+                    "path": f.path,
+                    "sheetNumber": f.sheet_index + 1,
+                    "purpose": f.purpose,
+                    "instanceIds": [p.item.instance_id for p in f.placements],
+                }
+                for f in self.files
+            ],
+            "placements": [
+                {
+                    "instanceId": p.item.instance_id,
+                    "partId": p.item.part_id,
+                    "sheetNumber": p.sheet_index + 1,
+                    "xMm": round(p.x_mm, 4),
+                    "yMm": round(p.y_mm, 4),
+                    "rotated": p.rotated,
+                }
+                for p in self.placements
+            ],
+            "unplacedInstanceIds": [i.instance_id for i in self.unplaced],
+        }
 
 
 @dataclass
@@ -155,17 +255,11 @@ class _MaxRectsBin:
 
 
 def _pack(
-    items: list[NestItem],
-    sheet_length: float,
-    sheet_width: float,
-    kerf_mm: float,
-    margin_mm: float,
-) -> tuple[int, list[PlacedItem]] | None:
-    usable_w = sheet_length - 2.0 * margin_mm + kerf_mm
-    usable_h = sheet_width - 2.0 * margin_mm + kerf_mm
-    if usable_w <= 0 or usable_h <= 0:
-        return None
-
+    items: list[NestItem], sheet: Sheet, spacing: float, margin: float
+) -> tuple[int, list[PlacedItem], list[NestItem]]:
+    """Places what fits. Each part reserves its box plus one spacing on its right and top."""
+    usable_w = sheet.length_mm - 2.0 * margin + spacing
+    usable_h = sheet.width_mm - 2.0 * margin + spacing
     ordered = sorted(
         items,
         key=lambda it: (
@@ -175,285 +269,179 @@ def _pack(
             it.instance_id,
         ),
     )
-
     bins: list[_MaxRectsBin] = []
     placements: list[PlacedItem] = []
-
+    unplaced: list[NestItem] = []
     for item in ordered:
-        allow_rotate = item.grain is None
-        req_w = item.width_mm + kerf_mm if item.grain == "width" else item.length_mm + kerf_mm
-        req_h = item.length_mm + kerf_mm if item.grain == "width" else item.width_mm + kerf_mm
-        forced_rot = item.grain == "width"
-
-        placed: PlacedItem | None = None
-        for idx, b in enumerate(bins):
-            fit = b.insert(req_w, req_h, allow_rotate)
-            if fit is not None:
-                px, py, rot = fit
-                is_rot = forced_rot or rot
-                pl = item.width_mm if is_rot else item.length_mm
-                pw = item.length_mm if is_rot else item.width_mm
-                placed = PlacedItem(item, idx, margin_mm + px, margin_mm + py, pl, pw, is_rot)
-                break
-        if placed is None:
-            b = _MaxRectsBin(usable_w, usable_h)
-            fit = b.insert(req_w, req_h, allow_rotate)
+        turned = item.grain == "width"  # keeps the part's grain along the sheet's grain
+        w, h = (item.width_mm, item.length_mm) if turned else (item.length_mm, item.width_mm)
+        for index in range(len(bins) + 1):
+            target = bins[index] if index < len(bins) else _MaxRectsBin(usable_w, usable_h)
+            fit = target.insert(w + spacing, h + spacing, item.grain is None)
             if fit is None:
-                # Fallback if edge margin prevented a full-width part: allow zero margin
-                return None
-            px, py, rot = fit
-            bins.append(b)
-            is_rot = forced_rot or rot
-            pl = item.width_mm if is_rot else item.length_mm
-            pw = item.length_mm if is_rot else item.width_mm
-            placed = PlacedItem(item, len(bins) - 1, margin_mm + px, margin_mm + py, pl, pw, is_rot)
-        placements.append(placed)
+                continue
+            if index == len(bins):
+                bins.append(target)
+            x, y, rotated = fit
+            placements.append(PlacedItem(item, index, margin + x, margin + y, turned or rotated))
+            break
+        else:
+            unplaced.append(item)
+    return len(bins), placements, unplaced
 
-    return len(bins), placements
+
+def _feet(mm: float) -> str | None:
+    feet = mm / 304.8
+    return f"{round(feet)}" if abs(feet - round(feet)) < 0.01 else None
+
+
+def sheet_options(stock_length_mm: float, stock_width_mm: float) -> list[Sheet]:
+    """The stock sheet and the halves and quarters it is usually sold or broken down into,
+    smallest first. All keep the grain along their length."""
+    options = []
+    for name, length, width in (
+        ("quarter", stock_length_mm / 2.0, stock_width_mm / 2.0),
+        ("half", stock_length_mm / 2.0, stock_width_mm),
+        ("full", stock_length_mm, stock_width_mm),
+    ):
+        feet = (_feet(width), _feet(length))
+        size = f"{feet[0]} x {feet[1]} ft" if all(feet) else f"{length:g} x {width:g} mm"
+        options.append(Sheet(f"{size} ({name} sheet)", round(length, 4), round(width, 4)))
+    return options
 
 
 def nest_parts(
     items: list[NestItem],
-    sheet_length_mm: float = DEFAULT_SHEET_LENGTH_MM,
-    sheet_width_mm: float = DEFAULT_SHEET_WIDTH_MM,
-    kerf_mm: float = DEFAULT_KERF_MM,
-    margin_mm: float = DEFAULT_MARGIN_MM,
+    stock_length_mm: float = DEFAULT_SHEET_LENGTH_MM,
+    stock_width_mm: float = DEFAULT_SHEET_WIDTH_MM,
+    cutter_mm: float = DEFAULT_CUTTER_MM,
 ) -> SheetLayout:
-    """Packs sheet-CNC part instances onto standard sheets deterministically."""
-    if not items:
-        return SheetLayout(
-            sheet_length_mm=sheet_length_mm,
-            sheet_width_mm=sheet_width_mm,
-            kerf_mm=kerf_mm,
-            margin_mm=margin_mm,
-            sheet_count=0,
-            placements=(),
-            total_part_area_mm2=0.0,
-            total_sheet_area_mm2=0.0,
-            utilization_pct=0.0,
-            waste_pct=0.0,
-            fits_compact_sheet=None,
-        )
-
-    packed = _pack(items, sheet_length_mm, sheet_width_mm, kerf_mm, margin_mm)
-    eff_margin = margin_mm
-    if packed is None:
-        eff_margin = 0.0
-        packed = _pack(items, sheet_length_mm, sheet_width_mm, kerf_mm, 0.0)
-    if packed is None:
-        # Final fallback: pack with 0 kerf & 0 margin if part is near full sheet size
-        packed = _pack(items, sheet_length_mm, sheet_width_mm, 0.0, 0.0)
-    if packed is None:
-        raise ValueError("Unable to nest parts into the declared sheet stock size")
-
-    sheet_count, placements = packed
-    part_area = sum(p.item.length_mm * p.item.width_mm for p in placements)
-    sheet_area = sheet_count * sheet_length_mm * sheet_width_mm
-    util = round(100.0 * part_area / sheet_area, 1) if sheet_area > 0 else 0.0
-    waste = round(max(0.0, 100.0 - util), 1)
-
-    compact: str | None = None
-    for label, cw, ch in (
-        ("1220 x 610 mm (2x4 ft)", 1220.0, 610.0),
-        ("1220 x 1220 mm (4x4 ft)", 1220.0, 1220.0),
-    ):
-        trial = _pack(items, cw, ch, kerf_mm, margin_mm)
-        if trial is not None and trial[0] == 1:
-            compact = label
+    """Uses one quarter or half sheet when everything fits on it, otherwise full sheets."""
+    spacing, margin = part_spacing(cutter_mm), edge_margin(cutter_mm)
+    options = sheet_options(stock_length_mm, stock_width_mm)
+    for sheet in options:
+        count, placements, unplaced = _pack(items, sheet, spacing, margin)
+        if sheet is options[-1] or (count <= 1 and not unplaced):
             break
-
-    return SheetLayout(
-        sheet_length_mm=sheet_length_mm,
-        sheet_width_mm=sheet_width_mm,
-        kerf_mm=kerf_mm,
-        margin_mm=eff_margin,
-        sheet_count=sheet_count,
-        placements=tuple(placements),
-        total_part_area_mm2=round(part_area, 1),
-        total_sheet_area_mm2=round(sheet_area, 1),
-        utilization_pct=util,
-        waste_pct=waste,
-        fits_compact_sheet=compact,
-    )
+    return SheetLayout(sheet, cutter_mm, spacing, margin, count, tuple(placements), tuple(unplaced))
 
 
-def render_sheet_estimate_svg(
-    layout: SheetLayout,
-    resolved: dict[str, Any],
-    package_dir: Path,
-) -> str:
-    """Renders a crisp, deterministic workshop SVG showing all nested sheets and cut outlines."""
-    template = resolved["template"]
-    scale = 0.36  # px per mm -> 2438.4 mm = ~878 px wide
-    pad_x = 56.0
-    header_h = 112.0
-    banner_h = 34.0
-    sheet_gap = 56.0
-    footer_h = 44.0
+_SHEET_PX = 880.0
+_PAD = 56.0
 
-    sheet_px_w = layout.sheet_length_mm * scale
-    sheet_px_h = layout.sheet_width_mm * scale
-    svg_w = round(sheet_px_w + 2.0 * pad_x, 1)
-    sheets_n = max(1, layout.sheet_count)
-    svg_h = round(
-        header_h
-        + banner_h
-        + sheets_n * sheet_px_h
-        + max(0, sheets_n - 1) * sheet_gap
-        + footer_h
-        + 24.0,
-        1,
-    )
 
-    unique_parts = sorted({p.item.part_id for p in layout.placements})
-    colors = {pid: _PALETTE[i % len(_PALETTE)] for i, pid in enumerate(unique_parts)}
-    dxf_cache: dict[str, dict[str, Any]] = {}
-    for p in layout.placements:
-        if p.item.part_id not in dxf_cache and p.item.dxf_path and p.item.dxf_path.is_file():
-            dxf_cache[p.item.part_id] = extract_dxf_paths(
-                p.item.dxf_path, p.item.length_mm, p.item.width_mm
-            )
+def render_sheet_svg(layout: SheetLayout, template: dict[str, Any]) -> str:
+    """Draws each sheet from the same placed contours the sheet DXFs contain. Pieces are numbered
+    and named in a key below the sheet, so labels never collide on small parts."""
+    sheet = layout.sheet
+    scale = _SHEET_PX / sheet.length_mm
+    sheet_h = sheet.width_mm * scale
+    key_rows = [
+        -(-sum(p.sheet_index == i for p in layout.placements) // 2)
+        for i in range(layout.sheet_count)
+    ]
+    header = 150.0 + 20.0 * len(layout.unplaced)
+    svg_w = _SHEET_PX + 2.0 * _PAD
+    svg_h = header + sum(sheet_h + 84.0 + 22.0 * rows for rows in key_rows) + 30.0
 
-    lines: list[str] = [
+    part_ids = sorted({p.item.part_id for p in layout.placements})
+    colors = {pid: _PALETTE[i % len(_PALETTE)] for i, pid in enumerate(part_ids)}
+    drawings = {
+        p.item.part_id: read_drawing(p.item.dxf_path)
+        for p in layout.placements
+        if p.item.dxf_path is not None
+    }
+    plural = "sheet" if layout.sheet_count == 1 else "sheets"
+    out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{svg_w:g}" height="{svg_h:g}" '
         f'viewBox="0 0 {svg_w:g} {svg_h:g}" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif">',
         f'  <rect width="{svg_w:g}" height="{svg_h:g}" fill="#f8fafc"/>',
-        # Header card
-        f'  <rect x="20" y="16" width="{svg_w - 40:g}" height="82" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>',
-        f'  <text x="38" y="44" font-size="18" font-weight="700" fill="#0f172a">2D Sheet Nesting Estimate — {escape(template["id"])}@{escape(template["version"])}</text>',
-        f'  <text x="38" y="66" font-size="12.5" fill="#475569">'
-        f"Sheets: {layout.sheet_count} × ({layout.sheet_length_mm:g} × {layout.sheet_width_mm:g} mm)  ·  "
-        f"Pieces: {len(layout.placements)}  ·  Utilization: {layout.utilization_pct:g}%  ·  "
-        f"Waste: {layout.waste_pct:g}%  ·  Kerf: {layout.kerf_mm:g} mm  ·  Margin: {layout.margin_mm:g} mm</text>",
+        f'  <text x="{_PAD:g}" y="42" font-size="20" font-weight="700" fill="#0f172a">Cut sheet: {escape(template["id"])}@{escape(template["version"])}</text>',
+        f'  <text x="{_PAD:g}" y="68" font-size="14" fill="#334155">{layout.sheet_count} {plural}, '
+        f"{escape(sheet.label)}, {sheet.length_mm:g} x {sheet.width_mm:g} mm. "
+        f"{len(layout.placements)} pieces, bounding-box coverage {layout.coverage_pct:g}%.</text>",
+        f'  <text x="{_PAD:g}" y="90" font-size="14" fill="#334155">For a {layout.cutter_mm:g} mm bit: '
+        f"{layout.spacing_mm:g} mm between parts, {layout.margin_mm:g} mm at the edges.</text>",
+        f'  <text x="{_PAD:g}" y="114" font-size="13" font-weight="600" fill="#92400e">{escape(NESTING_NOTICE)}</text>',
     ]
-    compact_note = (
-        f"Also fits on a single {layout.fits_compact_sheet} hobby sheet."
-        if layout.fits_compact_sheet
-        else "Standard 4×8 ft sheet layout (grain constraints preserved where declared)."
-    )
-    lines.append(
-        f'  <text x="38" y="85" font-size="11.5" fill="#64748b">{escape(compact_note)}</text>'
-    )
-    # ADR-008 banner
-    lines.extend(
-        [
-            f'  <rect x="20" y="108" width="{svg_w - 40:g}" height="28" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1"/>',
-            f'  <text x="{svg_w / 2:g}" y="126" text-anchor="middle" font-size="12" font-weight="600" fill="#92400e">{escape(ADR_008_BANNER)}</text>',
-        ]
-    )
-
-    for sheet_idx in range(layout.sheet_count):
-        ox = pad_x
-        oy = header_h + banner_h + 18.0 + sheet_idx * (sheet_px_h + sheet_gap)
-        sheet_items = [p for p in layout.placements if p.sheet_index == sheet_idx]
-        s_area = sum(p.item.length_mm * p.item.width_mm for p in sheet_items)
-        s_util = round(100.0 * s_area / (layout.sheet_length_mm * layout.sheet_width_mm), 1)
-
-        lines.append(
-            f'  <text x="{ox:g}" y="{oy - 8:g}" font-size="12.5" font-weight="700" fill="#1e293b">'
-            f"Sheet {sheet_idx + 1} of {layout.sheet_count} — {len(sheet_items)} piece(s), {s_util:g}% used</text>"
+    for i, item in enumerate(layout.unplaced):
+        out.append(
+            f'  <text x="{_PAD:g}" y="{134 + 20 * i:g}" font-size="13" font-weight="700" fill="#b91c1c">'
+            f"Does not fit this stock with safe spacing: {escape(item.instance_id)} "
+            f"({item.length_mm:g} x {item.width_mm:g} mm)</text>"
         )
-        # Sheet wood backdrop
-        lines.append(
-            f'  <rect x="{ox:g}" y="{oy:g}" width="{sheet_px_w:g}" height="{sheet_px_h:g}" '
-            'fill="#efe6d5" stroke="#64748b" stroke-width="1.5"/>'
-        )
-        # Ruler ticks every 500 mm
-        tick = 500.0
-        while tick < layout.sheet_length_mm:
-            tx = ox + tick * scale
-            lines.append(
-                f'  <line x1="{tx:g}" y1="{oy:g}" x2="{tx:g}" y2="{oy + sheet_px_h:g}" '
-                'stroke="#cbd5e1" stroke-width="0.6" stroke-dasharray="3,4"/>'
-            )
-            lines.append(
-                f'  <text x="{tx:g}" y="{oy + sheet_px_h + 14:g}" text-anchor="middle" '
-                f'font-size="9.5" fill="#64748b">{int(tick)}</text>'
-            )
-            tick += 500.0
-        # Edge margin dashed line
-        if layout.margin_mm > 0:
-            mpx = layout.margin_mm * scale
-            lines.append(
-                f'  <rect x="{ox + mpx:g}" y="{oy + mpx:g}" '
-                f'width="{sheet_px_w - 2 * mpx:g}" height="{sheet_px_h - 2 * mpx:g}" '
-                'fill="none" stroke="#94a3b8" stroke-width="0.8" stroke-dasharray="5,4"/>'
-            )
 
-        # Render nested parts with actual cut geometry
-        for p in sheet_items:
+    top = header
+    for index in range(layout.sheet_count):
+        placed = [p for p in layout.placements if p.sheet_index == index]
+        out.append(
+            f'  <text x="{_PAD:g}" y="{top - 10:g}" font-size="13" font-weight="700" fill="#1e293b">Sheet {index + 1} of {layout.sheet_count}</text>'
+        )
+        out.append(
+            f'  <text x="{_PAD + _SHEET_PX:g}" y="{top - 10:g}" text-anchor="end" font-size="12" fill="#64748b">face grain runs left to right</text>'
+        )
+        out.append(f'  <g transform="translate({_PAD:g},{top:g}) scale({scale:.6f})">')
+        out.append(
+            f'    <rect width="{sheet.length_mm:g}" height="{sheet.width_mm:g}" fill="#efe6d5" stroke="#64748b" stroke-width="{1.5 / scale:.3f}"/>'
+        )
+        m = layout.margin_mm
+        out.append(
+            f'    <rect x="{m:g}" y="{m:g}" width="{sheet.length_mm - 2 * m:g}" height="{sheet.width_mm - 2 * m:g}" '
+            f'fill="none" stroke="#94a3b8" stroke-width="{0.8 / scale:.3f}" stroke-dasharray="{5 / scale:.2f},{4 / scale:.2f}"/>'
+        )
+        for p in placed:
             fill, stroke = colors[p.item.part_id]
-            px = ox + p.x_mm * scale
-            py = oy + p.y_mm * scale
-            pw = p.placed_length_mm * scale
-            ph = p.placed_width_mm * scale
-
-            geom = dxf_cache.get(p.item.part_id)
-            if geom and geom["outer_d"]:
-                if p.rotated:
-                    # Rotate part (length, width) by +90 deg clockwise into (width, length)
-                    tx_str = f"translate({px + pw:g},{py:g}) rotate(90) scale({scale:g})"
-                else:
-                    tx_str = f"translate({px:g},{py:g}) scale({scale:g})"
-                combined = " ".join([geom["outer_d"], *geom["inside_ds"]])
-                lines.append(f'  <g transform="{tx_str}">')
-                lines.append(
-                    f'    <path d="{combined}" fill="{fill}" fill-rule="evenodd" '
-                    f'stroke="{stroke}" stroke-width="{1.4 / scale:.3f}"/>'
+            drawing = drawings.get(p.item.part_id)
+            if drawing is None:
+                y = sheet.width_mm - p.y_mm - p.placed_width_mm
+                out.append(
+                    f'    <rect x="{p.x_mm:.3f}" y="{y:.3f}" width="{p.placed_length_mm:.3f}" height="{p.placed_width_mm:.3f}" '
+                    f'fill="{fill}" stroke="{stroke}" stroke-width="{1.4 / scale:.3f}"/>'
                 )
-                for inside_d in geom["inside_ds"]:
-                    lines.append(
-                        f'    <path d="{inside_d}" fill="none" stroke="#2563eb" '
-                        f'stroke-width="{1.1 / scale:.3f}"/>'
-                    )
-                for cx, cy, rad, is_through in geom["circles"]:
-                    c_stroke = "#dc2626" if is_through else "#d97706"
-                    c_fill = "#efe6d5" if is_through else "none"
-                    lines.append(
-                        f'    <circle cx="{cx:.3f}" cy="{cy:.3f}" r="{rad:.3f}" '
-                        f'fill="{c_fill}" stroke="{c_stroke}" stroke-width="{1.2 / scale:.3f}"/>'
-                    )
-                lines.append("  </g>")
-            else:
-                lines.append(
-                    f'  <rect x="{px:g}" y="{py:g}" width="{pw:g}" height="{ph:g}" '
-                    f'fill="{fill}" stroke="{stroke}" stroke-width="1.3"/>'
+                continue
+            paths = {
+                layer: [p.place(c).svg_path(sheet.width_mm) for c in contours]
+                for layer, contours in drawing.contours.items()
+            }
+            inside = paths.pop(INSIDE_PROFILE_LAYER, [])
+            body = " ".join([*paths.pop(OUTLINE_LAYER, []), *inside])
+            out.append(
+                f'    <path d="{body}" fill="{fill}" fill-rule="evenodd" stroke="{stroke}" stroke-width="{1.4 / scale:.3f}"/>'
+            )
+            for d in inside:
+                out.append(
+                    f'    <path d="{d}" fill="none" stroke="#2563eb" stroke-width="{1.1 / scale:.3f}"/>'
                 )
-
-            # Part label centered inside bounding box
-            cx_lbl = px + pw / 2.0
-            cy_lbl = py + ph / 2.0
-            rot_tag = " ↻90°" if p.rotated else ""
-            grain_tag = " ⇄" if p.item.grain else ""
-            font_sz = 10.5 if min(pw, ph) >= 48 else 8.5
-            lines.append(
-                f'  <text x="{cx_lbl:g}" y="{cy_lbl - 2:g}" text-anchor="middle" '
-                f'font-size="{font_sz:g}" font-weight="700" fill="#0f172a">'
-                f"{escape(p.item.instance_id)}{grain_tag}</text>"
+            for pockets in paths.values():
+                for d in pockets:
+                    out.append(
+                        f'    <path d="{d}" fill="#ede9fe" stroke="#7c3aed" stroke-width="{1.1 / scale:.3f}"/>'
+                    )
+            for hole in drawing.holes:
+                x, y = p.locate((hole.x, hole.y))
+                out.append(
+                    f'    <circle cx="{x:.3f}" cy="{sheet.width_mm - y:.3f}" r="{hole.radius:.3f}" fill="#efe6d5" stroke="#dc2626" stroke-width="{1.2 / scale:.3f}"/>'
+                )
+        out.append("  </g>")
+        for number, p in enumerate(placed, 1):
+            x = _PAD + (p.x_mm + p.placed_length_mm / 2.0) * scale
+            y = top + (sheet.width_mm - p.y_mm - p.placed_width_mm / 2.0) * scale
+            out.append(
+                f'  <circle cx="{x:.1f}" cy="{y:.1f}" r="12" fill="#ffffff" fill-opacity="0.92" stroke="#334155" stroke-width="1"/>'
             )
-            lines.append(
-                f'  <text x="{cx_lbl:g}" y="{cy_lbl + 11:g}" text-anchor="middle" '
-                f'font-size="{max(7.5, font_sz - 1.5):g}" fill="#334155">'
-                f"{p.item.length_mm:g}×{p.item.width_mm:g} mm{rot_tag}</text>"
+            out.append(
+                f'  <text x="{x:.1f}" y="{y + 5:.1f}" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">{number}</text>'
             )
-
-        # Sheet overall dimension labels
-        lines.append(
-            f'  <text x="{ox + sheet_px_w / 2:g}" y="{oy + sheet_px_h + 28:g}" text-anchor="middle" '
-            f'font-size="10.5" font-weight="600" fill="#475569">{layout.sheet_length_mm:g} mm (length)</text>'
-        )
-        lines.append(
-            f'  <text x="{ox - 24:g}" y="{oy + sheet_px_h / 2:g}" text-anchor="middle" '
-            f'transform="rotate(-90 {ox - 24:g} {oy + sheet_px_h / 2:g})" '
-            f'font-size="10.5" font-weight="600" fill="#475569">{layout.sheet_width_mm:g} mm (width)</text>'
-        )
-
-    # Legend footer
-    fy = svg_h - 22.0
-    lines.append(
-        f'  <text x="24" y="{fy:g}" font-size="10.5" fill="#64748b">'
-        "Legend: Charcoal/tinted = CUT-PROFILE-OUTSIDE  ·  Blue = CUT-PROFILE-INSIDE (dogbone slots &amp; cutouts)  ·  "
-        "Red = DRILL-THROUGH  ·  Amber = DRILL-BLIND  ·  ⇄ = grain-constrained</text>"
-    )
-    lines.append("</svg>\n")
-    return "\n".join(lines)
+            row, column = divmod(number - 1, 2)
+            grain = {"length": "grain along length", "width": "grain along width"}.get(
+                p.item.grain or "", "any grain"
+            )
+            note = ", cut first" if p.item.test_piece else ""
+            out.append(
+                f'  <text x="{_PAD + column * _SHEET_PX / 2:g}" y="{top + sheet_h + 30 + 22 * row:g}" font-size="13" fill="#0f172a">'
+                f'<tspan font-weight="700">{number}  {escape(p.item.instance_id)}</tspan>  '
+                f"{p.item.length_mm:g} x {p.item.width_mm:g} mm, {grain}{note}</text>"
+            )
+        top += sheet_h + 84.0 + 22.0 * key_rows[index]
+    out.append("</svg>\n")
+    return "\n".join(out)

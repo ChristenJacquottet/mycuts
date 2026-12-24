@@ -58,7 +58,7 @@ describe("reference catalog", () => {
     const ids = catalog.templateIds();
     expect(ids).toEqual(["desk.plywood.fixed.v1", "riser.monitor.v1"]);
     for (const id of ids) {
-      const bundle = catalog.bundle(id, "0.1.0");
+      const bundle = catalog.bundle(id, catalog.template(id).version);
       expect(bundle.template.qualification.status).toBe("unqualified");
       expect(bundle.catalogLock.every((e) => /^[a-f0-9]{64}$/.test(e.sha256))).toBe(true);
     }

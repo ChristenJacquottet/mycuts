@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "0.1.0",
+  "template": {
+    "id": "riser.monitor.v1",
+    "version": "0.2.0"
+  },
+  "units": "mm",
+  "coordinateSystem": "right-handed-z-up",
+  "parameters": {
+    "width": 450,
+    "depth": 240,
+    "height": 110,
+    "cornerRadius": 15,
+    "centerDivider": true,
+    "rearCableNotch": true,
+    "includeFitCoupon": true,
+    "cutterDiameterMm": 6.35,
+    "jointClearance": 0.1
+  },
+  "materialSelection": {
+    "profileId": "plywood.reference.nominal-18",
+    "profileVersion": "0.2.0",
+    "stockThicknessMeasuredMm": null,
+    "stockBatchId": null
+  },
+  "finishSelection": {
+    "profileId": "finish.unselected",
+    "version": "0.1.0"
+  },
+  "accessories": [],
+  "equipment": [],
+  "requirements": {
+    "loadCaseSetId": null,
+    "assemblyToolPreference": "minimal",
+    "maximumPackagedPartLengthMm": null
+  }
+}

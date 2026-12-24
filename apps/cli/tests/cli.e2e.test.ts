@@ -204,6 +204,9 @@ describe("CLI workflow", () => {
     const riserDir = join(work, "riser");
     json("init", riserDir, "--template", "riser.monitor.v1");
     json("configure", riserDir, "--measured-thickness-mm", "17.6", "--cutter-diameter-mm", "6");
+    const tooBig = run("configure", riserDir, "--cutter-diameter-mm", "12.7");
+    expect(tooBig.code).toBe(1);
+    expect(tooBig.stderr).toMatch(/12\.7 mm bit is too big .* Use [\d.]+ mm or smaller/);
     const built = json("build", riserDir);
     expect(built.build.state).toBe("succeeded");
 
@@ -220,9 +223,20 @@ describe("CLI workflow", () => {
     expect(exported.qualification).toBe("unqualified");
     const verified = json("verify", riserPkg);
     expect(verified.checks.every((c: any) => c.status === "pass")).toBe(true);
+    expect(verified.checks.map((c: any) => c.checkId)).toContain("export.sheets-roundtrip");
     expect(readFileSync(join(riserPkg, "drawings", "sheet-estimate.svg"), "utf8")).toContain(
-      "Nesting estimate only",
+      "Suggested layout, not a toolpath",
     );
+    const layout = json("inspect", riserDir).bom.sheetLayout;
+    expect(layout).toMatchObject({ sheets: 1, cutterDiameterMm: 6, unplaced: [] });
+    expect(layout.files).toEqual(["sheets/sheet-1-fit-coupon.dxf", "sheets/sheet-1.dxf"]);
+    for (const file of layout.files) {
+      const dxf = readFileSync(join(riserPkg, file), "utf8").replaceAll("\r\n", "\n");
+      const entities = dxf.slice(dxf.indexOf("\n  2\nENTITIES\n"), dxf.indexOf("\n  2\nOBJECTS\n"));
+      expect(entities).toContain("\n  0\nLWPOLYLINE\n");
+      expect(entities).not.toMatch(/\n {2}0\n(?:LINE|ARC|SPLINE)\n/);
+    }
+    expect(run("inspect", riserDir).stdout).toContain("Sheets: 1 x 2 x 4 ft (quarter sheet)");
     expect(readFileSync(join(riserPkg, "preview", "viewer.html"), "utf8")).toContain(
       "NOT ORDERABLE",
     );
@@ -236,12 +250,14 @@ describe("CLI workflow", () => {
     json("export", legacyDir, "--output", legacyPkg);
 
     rmSync(join(legacyPkg, "drawings"), { recursive: true, force: true });
+    rmSync(join(legacyPkg, "sheets"), { recursive: true, force: true });
     rmSync(join(legacyPkg, "preview", "part-map.json"), { force: true });
     rmSync(join(legacyPkg, "preview", "viewer.html"), { force: true });
     const res = readJson(join(legacyPkg, "resolved-design.json"));
     const prov = readJson(join(legacyPkg, "provenance.json"));
     res.provenance.exportSettings.dxfConvention.version = "0.1.0";
     prov.exportSettings.dxfConvention.version = "0.1.0";
+    delete res.nesting;
     for (const p of res.parts) {
       delete p.files.svg;
       delete p.files.shaperSvg;
@@ -252,6 +268,7 @@ describe("CLI workflow", () => {
     manifest.artifacts = manifest.artifacts.filter(
       (a: any) =>
         !a.path.startsWith("drawings/") &&
+        !a.path.startsWith("sheets/") &&
         a.path !== "preview/part-map.json" &&
         a.path !== "preview/viewer.html",
     );

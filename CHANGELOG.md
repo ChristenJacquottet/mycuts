@@ -12,6 +12,37 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
 
 ### Added
 
+- **Nested sheet DXFs ([ADR-023](docs/adr/ADR-023-joined-dxf-and-nested-sheets.md)):**
+  `sheets/sheet-<n>.dxf` lays the parts out on the smallest quarter, half, or full sheet that holds
+  them. Parts sit one bit diameter plus 3 mm apart. Fit coupon pieces get their own file on the
+  same origin, so they can be cut first. Parts that do not fit are reported, never squeezed in.
+- **Bit reach check:** every build rolls the chosen bit along every cut edge and refuses to export a
+  part it cannot cut. Bits too large for the riser's slots are rejected with the largest that works.
+- `mycuts inspect` and the BOM tool now say which sheet to buy.
+
+### Changed
+
+- **DXF convention `mycuts.dxf-operations@0.3.0`:** every contour is one closed polyline with true
+  arcs, instead of loose lines and arcs. Older packages still verify.
+- **`riser.monitor.v1@0.2.0` ([ADR-022](docs/adr/ADR-022-cuttable-tab-and-slot-geometry.md)),
+  replacing the unpublished `0.1.0`:** slots are 0.1 mm wider than the stock per side (was 0.2),
+  legs and divider have vertical grain, inside corners follow the bit, joints call for glue, and
+  the coupon tries four clearances. Projects made with `0.1.0` must be created again.
+- A failed geometry or export check now fails the build instead of producing a package.
+
+### Fixed
+
+- A 12.7 mm bit was accepted for legs with 5 mm inside corners, which it would have gouged.
+- Cut lists rounded sizes to six digits, so a 1150.333 mm part was listed as 1150.33 mm.
+- Coupon advice no longer mentions a coupon when the design has none.
+- Measured thicknesses that cannot be 18 mm plywood, such as 12 mm, are rejected.
+- `mycuts setup` finds the environment it has just created, and no longer tells you to run itself
+  when the engine is not part of the install.
+
+### Earlier in this release
+
+#### Added
+
 - **Slotted CNC monitor riser template (`riser.monitor.v1@0.1.0`) with 2-piece CNC Fit Test Coupon:**
   Compact single-sheet CNC plywood monitor riser/desk shelf (`450–1200 mm` wide, configurable
   `cutterDiameterMm`, `--measured-thickness-mm`, optional center divider & rear cable notch) built
@@ -38,7 +69,7 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
   (`https://christenjacquottet.github.io/mycuts/schemas/`), and a 3-OS GitHub Actions CI matrix
   (`ubuntu-latest`, `macos-15`, `windows-latest`).
 
-### Changed
+#### Changed
 
 - **DXF convention `mycuts.dxf-operations@0.2.0` (ADR-016):** Added `CUT-PROFILE-INSIDE` and
   `CUT-POCKET-INSIDE-Z<depth>-FACE-<A|B>` layers with full coordinate & bounding-box reconciliation
@@ -48,7 +79,7 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
   file SHA-256 hashes, unlisted/missing files, schema validity, provenance, and qualification
   consistency in addition to STEP/DXF/GLB/tables/drawings round-trips.
 
-### Security
+#### Security
 
 - Hardened export and MCP package containment (`resolveContainedSubdir` / `projectSubdir`) with
   `fs.realpathSync` nearest-ancestor resolution to block symlink and Windows directory junction
@@ -59,7 +90,7 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
 - Scrubbed internal workstation paths and trial labels from repository documentation and added a
   repository-wide public-hygiene regression test.
 
-### Earlier Phase 1 additions
+#### Earlier Phase 1 additions
 
 - `mycuts mcp-config <dir> [--client json|claude|codex] [--name <name>]` generates platform-resolved
   stdio MCP configuration with absolute Node 24, entrypoint, and project paths (escaping Windows
@@ -68,7 +99,7 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
 - Read-only `verify_manufacturing_package` MCP tool (strictly scoped to subdirectories inside the
   project root) so coding agents can independently verify exported packages and detect tampering.
 
-### Changed
+#### Changed
 
 - `mycuts verify <package-dir>` now runs independent Python STEP/DXF/GLB and BOM/hardware/assembly
   round-trip checks by default in addition to TypeScript manifest SHA-256, schema, and provenance
@@ -79,7 +110,7 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
   `mcpServers` JSON clients, plus first-use notes on `out/` project paths, `get_template_schema`
   defaults, PowerShell 5.1 stderr progress lines, and what `verify` proves vs physical qualification.
 
-### Fixed
+#### Fixed
 
 - `apps/mcp/src/main.ts` now handles `-h`/`--help` and invalid flags with clean usage output
   instead of an unhandled `parseArgs` error, and `verifyPackageDir` reports missing or malformed
@@ -96,14 +127,14 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
   resolves its output directory with `fileURLToPath`, and `.gitattributes` keeps repository text
   checkouts on LF while leaving imported reference files byte-exact.
 
-### Added
+#### Added
 
 - A P0-03 shop review request in `docs/operations/p0-03-shop-review.md`: what the package is,
   the conventions a shop must accept or correct, and an 18-question set whose groups map onto
   the §10.4 shop capability profile. `just shop-bundle` assembles the package and the brief
   into `out/shop-review`. Prepared only; sending it needs authorization per §29.1.
 
-### Added
+#### Added
 
 - A local workflow that configures, builds, inspects, and exports the reference desk with no
   account or key, through both a CLI (`apps/cli`) and a stdio MCP server (`apps/mcp`) that call
@@ -132,7 +163,7 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
   founder decision record in `SPEC.md` §29, so implementation work can proceed unsupervised
   within stated limits.
 
-### Changed
+#### Changed
 
 - `depth` is now the overall front-to-back footprint of the static carcass, the number you
   measure to fit an alcove, and defaults to 629 mm. The floor and sides are `depth` less one
@@ -141,7 +172,7 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
   `CATALOG_HASH_MISMATCH` and needs to be created again.
 - `SPEC.md` §4.6 lists the five parts the static carcass actually has.
 
-### Known limitations
+#### Known limitations
 
 - Local software runs have been verified on macOS Apple silicon (earlier `d75cb89` baseline) and
   on Windows 11 x64 (`Node 24.14.1`, `Python 3.12.16`); GitHub Actions CI targets `macos-14`,
@@ -154,7 +185,7 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
   `assembly.no-customer-drilling` fails until the joint derives factory-installed fittings.
 - No shop has reviewed the files or the DXF layer convention.
 
-### Decided
+#### Decided
 
 - The software license is Apache-2.0.
 - The hosted MVP includes the conversational agent, built on Pi Durable (ADR-013).
@@ -169,7 +200,7 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
   and mounts to a purchased frame. Phase 2 builds the frame-mounted variant; a self-supporting
   variant is new design work. Phase 2 starts with fit coupons, then the desk.
 
-### Added
+#### Added
 
 - Reference material under `docs/reference/transformer-desk/`: the parameter contract, cut list,
   bill of materials, sheet layout, verification record, and assembly sequence, with provenance

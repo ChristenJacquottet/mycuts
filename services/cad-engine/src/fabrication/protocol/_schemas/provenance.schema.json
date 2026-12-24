@@ -92,6 +92,21 @@
         "dxfVersion": { "type": "string" },
         "dxfConvention": { "$ref": "common.schema.json#/$defs/VersionedRef" },
         "cutterCompensation": { "type": "string", "const": "none-applied" },
+        "dxfContours": {
+          "description": "How contours are drawn, from DXF convention 0.3.0 on. Absent in older packages.",
+          "type": "string",
+          "const": "closed-lwpolyline-with-bulge-arcs"
+        },
+        "nesting": {
+          "description": "Room left on nested sheets beyond the bit itself. Absent before DXF convention 0.3.0.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["toolClearanceMm", "minimumEdgeMarginMm"],
+          "properties": {
+            "toolClearanceMm": { "type": "number", "minimum": 0 },
+            "minimumEdgeMarginMm": { "type": "number", "minimum": 0 }
+          }
+        },
         "gltf": {
           "type": "object",
           "additionalProperties": false,

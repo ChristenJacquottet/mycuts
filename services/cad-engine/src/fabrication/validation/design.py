@@ -7,16 +7,27 @@ from typing import Any
 from build123d import Solid
 
 from fabrication.composition import Composition, PartDefinition
+from fabrication.export.nesting import SheetLayout
+from fabrication.export.settings import OUTLINE_LAYER
+from fabrication.geometry.contours import (
+    Contour,
+    WasteSide,
+    largest_bit_diameter,
+    reach,
+    tightest_inside_radius,
+)
 from fabrication.joints import (
     BraceJoint,
     Derived,
     TabAndSlotJoint,
     requires_customer_drilling,
 )
+from fabrication.joints.fit import FIT_NOTES, fit_class
 from fabrication.validation import check
 
 OVERLAP_TOLERANCE_MM3 = 0.05  # intentional flush contact has zero volume
 SIZE_TOLERANCE_MM = 1e-3
+DEEP_CUT_RATIO = 4.0  # assumption: deeper than this, small bits flex enough to deserve a warning
 
 
 def _overlap_volume(a: Solid, b: Solid) -> float:
@@ -102,10 +113,115 @@ def geometry_checks(
     ]
 
 
+def cutter_checks(
+    parts: list[PartDefinition],
+    contours: dict[str, list[tuple[str, Contour]]],
+    cutter_mm: float,
+    chosen: bool,
+) -> list[dict[str, Any]]:
+    """Whether the bit fits every inside corner, slot, and notch, and what it has to cut through."""
+    bit = f"{cutter_mm:g} mm bit" if chosen else f"{cutter_mm:g} mm bit (assumed)"
+    blocked, limits, corners = [], [], []
+    for part_id, loops in sorted(contours.items()):
+        for layer, contour in loops:
+            waste: WasteSide = "outside" if layer == OUTLINE_LAYER else "inside"
+            corner = tightest_inside_radius(contour, waste)
+            if corner is not None:
+                corners.append(corner)
+            if not reach(contour, waste, cutter_mm / 2.0).ok:
+                blocked.append(part_id)
+                limits.append(largest_bit_diameter(contour, waste))
+    thickness = max((p.thickness_mm for p in parts if p.process == "sheet-cnc"), default=0.0)
+    ratio = thickness / cutter_mm
+    return [
+        check(
+            "machining.cutter-reach",
+            "machining",
+            "fail" if blocked else "pass",
+            "error" if blocked else "info",
+            "part",
+            f"A {bit} follows every cut edge without cutting into a part."
+            if not blocked
+            else f"A {bit} cannot reach part of {', '.join(sorted(set(blocked)))}. "
+            f"The largest bit that can is {min(limits):g} mm.",
+            affected=sorted(set(blocked)),
+            observed=round(min(corners), 3) if corners else None,
+            expected=f"every inside corner radius at or above {cutter_mm / 2.0:g} mm",
+            gates=["manufacturing"] if blocked else [],
+        ),
+        check(
+            "machining.cutter-cutting-length",
+            "machining",
+            "review_required",
+            "warning",
+            "configuration",
+            f"The {bit} must cut {thickness:g} mm deep, {ratio:.1f} times its diameter. Confirm its cutting length is longer than that."
+            + (
+                " Thin bits flex and break at this depth; prefer a larger bit."
+                if ratio > DEEP_CUT_RATIO
+                else ""
+            ),
+            observed=round(ratio, 2),
+            expected="cutting length longer than the stock is thick",
+            gates=["manufacturing"],
+        ),
+    ]
+
+
+def layout_check(layout: SheetLayout) -> dict[str, Any]:
+    missing = [i.instance_id for i in layout.unplaced]
+    return check(
+        "machining.sheet-layout",
+        "machining",
+        "fail" if missing else "pass",
+        "error" if missing else "info",
+        "configuration",
+        f"{len(missing)} piece(s) do not fit {layout.sheet.length_mm:g} x {layout.sheet.width_mm:g} mm stock with "
+        f"{layout.margin_mm:g} mm edges and are on no sheet file. Use larger stock or a smaller design."
+        if missing
+        else f"All {len(layout.placements)} pieces fit {layout.sheet_count} x {layout.sheet.label} with "
+        f"{layout.spacing_mm:g} mm between parts and {layout.margin_mm:g} mm at the edges for a {layout.cutter_mm:g} mm bit.",
+        affected=missing,
+        observed=layout.sheet_count,
+        expected="every piece placed with room for the bit",
+        gates=["manufacturing"] if missing else [],
+    )
+
+
 def machining_checks(
-    parts: list[PartDefinition], materials: dict[tuple[str, str], dict[str, Any]]
+    parts: list[PartDefinition],
+    materials: dict[tuple[str, str], dict[str, Any]],
+    operations: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
     out = []
+    material_of = {
+        p.part_id: materials[(p.material["id"], p.material["version"])]
+        for p in parts
+        if p.process == "sheet-cnc"  # supplier-cut stock never meets the router
+    }
+    unsupported = sorted(
+        {
+            op["partId"]
+            for op in operations
+            if op["partId"] in material_of
+            and op["type"] not in material_of[op["partId"]]["supportedOperations"]
+        }
+    )
+    out.append(
+        check(
+            "machining.supported-operations",
+            "machining",
+            "fail" if unsupported else "pass",
+            "error" if unsupported else "info",
+            "part",
+            "Every router operation is one the sheet material's profile lists."
+            if not unsupported
+            else "Some cuts are not listed in the material profile's supported operations.",
+            affected=unsupported,
+            expected="operation types within the material profile's supportedOperations",
+            gates=["manufacturing"] if unsupported else [],
+        )
+    )
     misfit, unknown = [], []
     for p in parts:
         if p.process != "sheet-cnc":
@@ -126,7 +242,7 @@ def machining_checks(
             status,
             "error" if misfit else "info",
             "part",
-            "Every sheet part fits the material profile's nominal sheet. Usable area after edge trim is not established, and nesting stays with the fabricator (ADR-008).",
+            "Every sheet part fits the material profile's nominal sheet. Usable area after edge trim is not established.",
             affected=misfit + unknown,
             expected="part within nominal sheet in either orientation",
             gates=["manufacturing"] if misfit else [],
@@ -172,6 +288,28 @@ def machining_checks(
         )
     )
     return out
+
+
+def _tenon_grain_check(parts: list[PartDefinition]) -> dict[str, Any]:
+    """Tenons are strongest with the face grain running out along them, not across them."""
+    crossed = [
+        f"{p.part_id}.{t.feature_id}"
+        for p in parts
+        for t in p.tabs
+        if p.grain != ("width" if t.edge in ("top", "bottom") else "length")
+    ]
+    return check(
+        "fit.tenon-grain",
+        "fit",
+        "review_required" if crossed else "pass",
+        "warning" if crossed else "info",
+        "part",
+        "Face grain runs along every tenon."
+        if not crossed
+        else f"Face grain runs across {', '.join(crossed)}: the part has tenons in two directions, and its grain follows the others. Only the cross plies run along this one, so do not rely on it to carry load.",
+        affected=crossed,
+        expected="face grain along each tenon's projection",
+    )
 
 
 def fit_checks(
@@ -230,6 +368,12 @@ def fit_checks(
 
     if tab_joints:
         min_clear = min(j.clearance_mm for j in tab_joints)
+        coupon = any(p.test_piece for p in comp.parts)
+        advice = (
+            "Cut the included fit coupon from the same sheet first"
+            if coupon
+            else "This design has no fit coupon; set includeFitCoupon=true and cut one from the same sheet first"
+        )
         out.append(
             check(
                 "fit.dogbone-tab-slot-clearance",
@@ -237,13 +381,14 @@ def fit_checks(
                 "review_required",
                 "warning",
                 "joint",
-                f"CNC tab-and-slot joinery uses {min_clear:g} mm per-side clearance with dogbone corner relief. Cut the included 2-piece fit test coupon against your measured plywood and router bit before cutting the full sheet.",
+                f"Slots are {min_clear:g} mm per side ({2 * min_clear:g} mm in total) wider than the stock. {FIT_NOTES[fit_class(min_clear)]} This is a starting point, not a tested fit. {advice}.",
                 affected=[j.joint_id for j in tab_joints],
                 observed=round(min_clear, 3),
-                expected="verified slip/mallet fit on a physical test coupon",
+                expected="a fit confirmed on a physical coupon",
                 gates=["manufacturing"],
             )
         )
+        out.append(_tenon_grain_check(comp.parts))
     return out
 
 

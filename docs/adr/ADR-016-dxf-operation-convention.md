@@ -1,6 +1,6 @@
 # ADR-016: DXF and operation-manifest convention
 
-- **Status:** Accepted (software convention); shop acceptance pending, see blockers
+- **Status:** Accepted (software convention); shop acceptance pending, see blockers; contours amended by ADR-023 (`0.3.0`)
 - **Date:** 2026-11-02
 - **Relates to:** SPEC.md §11.2, §14.2, P0-03; `docs/research/p0-03-cad-export-spike.md`
 
