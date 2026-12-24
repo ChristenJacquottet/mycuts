@@ -91,6 +91,24 @@ async function check(port: string, screen: (typeof SCREENS)[number], webgl: bool
       `[...document.querySelectorAll("button, .button")].filter((b) => b.offsetParent && b.offsetHeight < 44).map((b) => b.textContent)`,
     );
     expect(small.length === 0, `too small to tap: ${small.join(", ")}`);
+
+    const middle = await page.run(
+      `(() => { scrollTo(0, 0); const b = document.getElementById("canvas").getBoundingClientRect(); return b.y + b.height / 2; })()`,
+    );
+    const swipe = (type: string, y?: number) =>
+      page.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: y === undefined ? [] : [{ x: screen.width / 2, y }],
+      });
+    await swipe("touchStart", middle);
+    for (let i = 1; i <= 12; i++) {
+      await swipe("touchMove", middle - i * 10);
+      await sleep(16);
+    }
+    await swipe("touchEnd");
+    await sleep(200);
+    expect((await page.run(`scrollY`)) > 50, "swiping up on the model does not scroll the page");
+    await page.run(`scrollTo(0, 0)`);
   }
 
   await page.run(
