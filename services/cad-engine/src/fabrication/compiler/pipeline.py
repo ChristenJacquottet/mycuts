@@ -378,9 +378,8 @@ def compile_package(request: dict[str, Any], out_dir: Path) -> dict[str, Any]:
     geometry_files.write_glb(
         [instances[k] for k in sorted(instances)], out_dir / "preview" / "assembly.glb"
     )
-    part_map = viewer.build_part_map(resolved)
-    _write(out_dir / "preview" / "part-map.json", _json(part_map))
-    _write(out_dir / "preview" / "viewer.html", viewer.render_viewer_html(resolved, part_map))
+    _write(out_dir / "preview" / "part-map.json", _json(viewer.build_part_map(resolved)))
+    _write(out_dir / "preview" / "viewer.html", viewer.render_viewer_html(resolved))
     _write(out_dir / "bom.csv", tables.bom_csv(parts))
     _write(out_dir / "hardware.csv", tables.hardware_csv(hardware_lines))
     _write(out_dir / "assembly" / "assembly-plan.json", _json(plan))

@@ -58,8 +58,8 @@ def test_viewer_is_deterministic_zero_cdn_and_escapes_html_xss() -> None:
     pm2 = build_part_map(resolved)
     assert pm1 == pm2
 
-    html1 = render_viewer_html(resolved, pm1)
-    html2 = render_viewer_html(resolved, pm2)
+    html1 = render_viewer_html(resolved)
+    html2 = render_viewer_html(resolved)
     assert html1 == html2, "viewer.html must be 100% byte-deterministic"
 
     # Zero external CDN links
@@ -69,3 +69,10 @@ def test_viewer_is_deterministic_zero_cdn_and_escapes_html_xss() -> None:
     assert '<img src=x onerror="alert(2)">' not in html1
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html1
     assert "NOT ORDERABLE" in html1
+
+
+def test_showcase_config_cannot_close_its_script_tag() -> None:
+    page = render_viewer_html(_sample_resolved(), showcase={"samples": [], "x": "</script><b>"})
+    assert "</script><b>" not in page
+    assert "\\u003c/script>" in page
+    assert "@@" not in page

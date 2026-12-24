@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@@TITLE@@</title>
+@@HEAD@@
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --border: #d8dee6; --ink: #111827; --muted: #4b5563;
+    --accent: #1d4ed8; --accent-soft: #eff6ff;
+    --warn-bg: #fef3c7; --warn-ink: #7c2d12; --warn-bd: #f59e0b;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+  a { color: var(--accent); }
+  h1, h2, p, dl, dd { margin: 0; }
+  code, .mono { font-family: var(--mono); font-size: .93em; }
+  .muted { color: var(--muted); }
+  :focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
+
+  header {
+    background: var(--panel); border-bottom: 1px solid var(--border); padding: 8px 16px;
+    display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 16px; }
+  header h1 code { font-weight: 400; color: var(--muted); }
+  header nav { margin-left: auto; display: flex; gap: 14px; }
+  .banner { background: var(--warn-bg); color: var(--warn-ink); border-bottom: 1px solid var(--warn-bd); padding: 6px 16px; font-size: 13px; }
+  .banner summary { cursor: pointer; font-weight: 600; }
+
+  .samples { background: var(--panel); border-bottom: 1px solid var(--border); padding: 10px 16px; display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; }
+  .sample-buttons { display: flex; gap: 8px; }
+  .samples .muted { font-size: 13px; }
+
+  button, .button {
+    font: 600 13px/1.25 var(--sans); min-height: 36px; padding: 6px 12px; border-radius: 7px;
+    border: 1px solid var(--border); background: #fff; color: var(--ink); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; text-align: center; text-decoration: none;
+  }
+  button:hover, .button:hover { border-color: var(--accent); }
+  button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr); }
+  .stage { display: flex; flex-direction: column; min-width: 0; background: #eef2f6; border-right: 1px solid var(--border); }
+  .canvas-wrap { position: relative; flex: 1; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; }
+  canvas:active { cursor: grabbing; }
+  #stage-message { position: absolute; inset: 0; margin: auto; width: min(90%, 420px); height: max-content; padding: 14px 16px; background: #fff; border: 1px solid var(--border); border-radius: 8px; }
+  .controls { background: var(--panel); border-top: 1px solid var(--border); padding: 10px 16px; display: flex; gap: 8px 16px; align-items: center; flex-wrap: wrap; }
+  .controls label { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; min-height: 36px; }
+  .controls .explode { flex: 1; min-width: 190px; }
+  input[type="range"] { flex: 1; min-width: 0; height: 32px; accent-color: var(--accent); }
+  input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
+  #hint { width: 100%; font-size: 12px; }
+
+  .side { display: flex; flex-direction: column; min-width: 0; background: var(--panel); }
+  [role="tablist"] { display: flex; border-bottom: 1px solid var(--border); background: #fafbfc; }
+  [role="tab"] { flex: 1; min-height: 44px; padding: 6px 4px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }
+  [role="tab"][aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); background: var(--panel); }
+  [role="tabpanel"] { padding: 14px 16px; overflow-wrap: anywhere; }
+  [role="tabpanel"] > * + *, #part-detail > * + * { margin-top: 12px; }
+  h2 { font-size: 15px; }
+  dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 14px; }
+  dt { color: var(--muted); }
+  .drawing { width: 100%; display: block; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+  .note { background: var(--warn-bg); color: var(--warn-ink); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 7px 8px 7px 0; text-align: left; vertical-align: top; overflow-wrap: normal; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .check { border-top: 1px solid var(--border); padding: 9px 0; font-size: 13px; }
+  .status { font-weight: 700; }
+  .status.pass { color: #166534; }
+  .status.fail { color: #b91c1c; }
+  .status.unknown, .status.review_required { color: #92400e; }
+
+  /* Wide and tall enough: a fixed app with one scrolling panel. Otherwise the page scrolls. */
+  @media (min-width: 961px) and (min-height: 560px) {
+    body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    main { flex: 1; min-height: 0; }
+    .side { min-height: 0; }
+    .panels { flex: 1; overflow: auto; }
+  }
+  @media (max-width: 960px), (max-height: 559px) {
+    main { grid-template-columns: minmax(0, 1fr); }
+    .stage { border-right: 0; }
+    .canvas-wrap { flex: none; height: clamp(200px, 42vh, 460px); }
+    [role="tablist"] { position: sticky; top: 0; z-index: 2; border-top: 1px solid var(--border); }
+  }
+  @media (max-width: 600px) {
+    header h1 code { font-size: 12px; }
+    header nav { gap: 10px; font-size: 13px; }
+    header, .banner, .samples, .controls, [role="tabpanel"] { padding-left: 12px; padding-right: 12px; }
+    .sample-buttons { width: 100%; }
+    .sample-buttons button { flex: 1; padding: 6px 4px; }
+    .samples .button.primary { width: 100%; }
+    .controls .buttons { width: 100%; }
+    .controls .buttons button { flex: 1; padding: 6px 4px; }
+  }
+  @media (pointer: coarse) {
+    button, .button, .controls label { min-height: 44px; }
+    input[type="checkbox"] { width: 22px; height: 22px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>mycuts <code>@@LABEL@@</code></h1>
+  <nav id="site-links" hidden></nav>
+</header>
+<details class="banner">
+  <summary>@@HEADLINE@@</summary>
+  <p>@@STATEMENT@@</p>
+</details>
+<section class="samples" id="samples" aria-label="Pre-built sizes" hidden>
+  <div class="sample-buttons" id="sample-buttons"></div>
+  <a class="button primary" id="sample-zip" download>Download all files</a>
+  <span class="muted" id="sample-note"></span>
+</section>
+<main>
+  <section class="stage" aria-label="3D model">
+    <div class="canvas-wrap">
+      <canvas id="canvas" tabindex="0" role="img" aria-label="3D model of the furniture. Arrow keys turn it, plus and minus zoom."></canvas>
+      <p id="stage-message" role="status">Loading the model…</p>
+    </div>
+    <div class="controls">
+      <div class="buttons" role="group" aria-label="Camera">
+        <button type="button" data-view="angle">Angle</button>
+        <button type="button" data-view="front">Front</button>
+        <button type="button" data-view="top">Top</button>
+        <button type="button" data-view="side">Side</button>
+      </div>
+      <label class="explode">Pull apart <input id="explode" type="range" min="0" max="100" value="0"></label>
+      <label id="coupon-label" hidden><input id="coupon" type="checkbox"> Show test pieces</label>
+      <span id="hint" class="muted"></span>
+    </div>
+  </section>
+  <section class="side" aria-label="Details">
+    <div role="tablist" aria-label="Package contents">
+      <button type="button" role="tab" id="tab-parts" aria-controls="panel-parts">Parts</button>
+      <button type="button" role="tab" id="tab-sheet" aria-controls="panel-sheet">Cut sheet</button>
+      <button type="button" role="tab" id="tab-list" aria-controls="panel-list">Materials</button>
+      <button type="button" role="tab" id="tab-checks" aria-controls="panel-checks">Checks</button>
+    </div>
+    <div class="panels">
+      <div role="tabpanel" id="panel-parts" aria-labelledby="tab-parts">
+        <div class="buttons" id="part-buttons"></div>
+        <div id="part-detail"></div>
+      </div>
+      <div role="tabpanel" id="panel-sheet" aria-labelledby="tab-sheet" hidden></div>
+      <div role="tabpanel" id="panel-list" aria-labelledby="tab-list" hidden></div>
+      <div role="tabpanel" id="panel-checks" aria-labelledby="tab-checks" hidden></div>
+    </div>
+  </section>
+</main>
+<noscript><p class="note">This viewer needs JavaScript. The files next to it do not: open <code>drawings/</code>, <code>sheets/</code> and <code>README.md</code>.</p></noscript>
+<script type="application/json" id="showcase">@@SHOWCASE@@</script>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children.filter((c) => c !== null && c !== undefined));
+    return node;
+  };
+  const link = (path, text, download) => el("a", { className: "button", href: root + path, download: download ? path.split("/").pop() : "", target: download ? "" : "_blank", rel: "noopener" }, text);
+  const mm = (value) => String(Math.round(value * 100) / 100);
+  const facts = (rows) => {
+    const dl = el("dl");
+    for (const [name, value] of rows) if (value) dl.append(el("dt", {}, name), el("dd", {}, value));
+    return dl;
+  };
+  const SAFETY = "These are shapes, not toolpaths. Before cutting, check scale, bit, depth, and hold-down in your CAM program, and cut a test piece first.";
+
+  // The site shows several exported packages; the viewer inside a package shows its own.
+  const showcase = JSON.parse($("showcase").textContent);
+  let root = "../";
+  let design = null; // resolved-design.json
+  let partMap = null;
+  let testPieces = new Set();
+
+  // --- Vectors and matrices (column-major, as WebGL expects) ---
+  const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  function multiply(a, b) {
+    const out = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+      out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    }
+    return out;
+  }
+  function fromParts(t, q, s) {
+    const [x, y, z, w] = q;
+    return new Float32Array([
+      (1 - 2 * (y * y + z * z)) * s[0], 2 * (x * y + w * z) * s[0], 2 * (x * z - w * y) * s[0], 0,
+      2 * (x * y - w * z) * s[1], (1 - 2 * (x * x + z * z)) * s[1], 2 * (y * z + w * x) * s[1], 0,
+      2 * (x * z + w * y) * s[2], 2 * (y * z - w * x) * s[2], (1 - 2 * (x * x + y * y)) * s[2], 0,
+      t[0], t[1], t[2], 1,
+    ]);
+  }
+
+  // --- Binary glTF: triangles per part, plus the edges worth outlining ---
+  function parseGlb(buffer) {
+    const view = new DataView(buffer);
+    if (view.getUint32(0, true) !== 0x46546c67) throw new Error("The 3D model file is damaged.");
+    let json = null, bin = null;
+    for (let at = 12; at < buffer.byteLength;) {
+      const length = view.getUint32(at, true), type = view.getUint32(at + 4, true);
+      const chunk = buffer.slice(at + 8, at + 8 + length);
+      if (type === 0x4e4f534a) json = JSON.parse(new TextDecoder().decode(chunk));
+      else if (type === 0x004e4942) bin = new DataView(chunk);
+      at += 8 + length;
+    }
+    if (!json || !bin) throw new Error("The 3D model file is incomplete.");
+    const readers = { 5121: ["getUint8", 1], 5123: ["getUint16", 2], 5125: ["getUint32", 4], 5126: ["getFloat32", 4] };
+    const read = (index) => {
+      const accessor = json.accessors[index], buffer = json.bufferViews[accessor.bufferView];
+      const [method, size] = readers[accessor.componentType];
+      const width = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[accessor.type];
+      const start = (buffer.byteOffset || 0) + (accessor.byteOffset || 0), stride = buffer.byteStride || width * size;
+      return Array.from({ length: accessor.count * width }, (_, i) =>
+        bin[method](start + Math.floor(i / width) * stride + (i % width) * size, true));
+    };
+    const parts = new Map();
+    const walk = (index, parent, owner) => {
+      const node = json.nodes[index];
+      const local = node.matrix ? new Float32Array(node.matrix)
+        : fromParts(node.translation || [0, 0, 0], node.rotation || [0, 0, 0, 1], node.scale || [1, 1, 1]);
+      const m = multiply(parent, local);
+      const name = node.name && node.name !== "assembly" ? node.name : owner;
+      if (node.mesh !== undefined) {
+        const triangles = parts.get(name) || parts.set(name, []).get(name);
+        for (const primitive of json.meshes[node.mesh].primitives) {
+          const p = read(primitive.attributes.POSITION);
+          const order = primitive.indices === undefined ? p.slice(0, p.length / 3).map((_, i) => i) : read(primitive.indices);
+          for (const i of order) {
+            const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
+            for (let r = 0; r < 3; r++) triangles.push(m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r]);
+          }
+        }
+      }
+      for (const child of node.children || []) walk(child, m, name);
+    };
+    for (const index of json.scenes[json.scene || 0].nodes) walk(index, IDENTITY, "part");
+    return [...parts].map(([name, triangles]) => shape(name, new Float32Array(triangles)));
+  }
+
+  function shape(name, positions) {
+    const normals = new Float32Array(positions.length);
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    const edges = new Map(), lines = [];
+    const at = (i) => [positions[i], positions[i + 1], positions[i + 2]];
+    const key = (p) => p.map((v) => Math.round(v * 1e5)).join();
+    for (let i = 0; i < positions.length; i += 9) {
+      const p = [at(i), at(i + 3), at(i + 6)];
+      const n = unit(cross(sub(p[1], p[0]), sub(p[2], p[0])));
+      for (let k = 0; k < 9; k++) normals[i + k] = n[k % 3];
+      for (const v of p) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], v[k]); max[k] = Math.max(max[k], v[k]); }
+      for (let k = 0; k < 3; k++) {
+        const a = p[k], b = p[(k + 1) % 3], id = [key(a), key(b)].sort().join("|");
+        const other = edges.get(id);
+        if (!other) edges.set(id, n);
+        else if (dot(other, n) < 0.8) lines.push(...a, ...b); // a corner, not a facet of a curve
+      }
+    }
+    return { name, positions, normals, lines: new Float32Array(lines), min, max };
+  }
+
+  // --- Drawing: WebGL, or a small software renderer when a browser has none ---
+  const canvas = $("canvas");
+  const WOOD = [[0.87, 0.75, 0.57], [0.79, 0.66, 0.49], [0.84, 0.72, 0.54], [0.75, 0.63, 0.47], [0.89, 0.79, 0.62]];
+  const SELECTED = [0.36, 0.56, 0.93], BACKGROUND = [0.933, 0.949, 0.965];
+  const AMBIENT = 0.56, LIGHTS = [[unit([0.45, 0.85, -0.6]), 0.46], [unit([-0.7, 0.3, -0.5]), 0.18], [unit([0.2, 0.3, 0.9]), 0.12]];
+  const brightness = (n) => LIGHTS.reduce((sum, [l, power]) => sum + power * Math.max(0, dot(n, l)), AMBIENT);
+  let meshes = [], selected = null, pulled = 0;
+  const camera = { yaw: 0, pitch: 0, distance: 2, zoom: 1, center: [0, 0, 0], pan: [0, 0], size: 1 };
+  const VIEWS = { angle: [Math.PI - 0.55, 0.36], front: [Math.PI, 0.1], top: [Math.PI, 1.48], side: [Math.PI / 2, 0.1] };
+
+  const visible = () => meshes.filter((m) => !testPieces.has(m.name) || $("coupon").checked);
+  const offset = (name) => {
+    const v = partMap?.nodes[name]?.explodeVectorMm || [0, 0, 0];
+    return [v[0] * pulled / 1000, v[2] * pulled / 1000, -v[1] * pulled / 1000]; // CAD mm to glTF metres
+  };
+  const axes = () => {
+    const { yaw, pitch } = camera;
+    const back = [Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)];
+    const right = [Math.cos(yaw), 0, -Math.sin(yaw)];
+    return { back, right, up: cross(back, right) };
+  };
+  const aspect = () => canvas.clientWidth / Math.max(1, canvas.clientHeight);
+  /** Half the vertical view angle, as a tangent. Narrower on a wide canvas, where it would distort. */
+  const slope = () => Math.min(0.36, 0.5 / aspect());
+
+  /** Centers what is shown and backs the camera off until all of it fits. */
+  function frame() {
+    const shown = visible();
+    if (!shown.length) return;
+    const corners = shown.flatMap((m) => {
+      const o = offset(m.name);
+      return Array.from({ length: 8 }, (_, i) => [0, 1, 2].map((k) => ((i >> k) & 1 ? m.max[k] : m.min[k]) + o[k]));
+    });
+    const low = [0, 1, 2].map((k) => Math.min(...corners.map((c) => c[k])));
+    const high = [0, 1, 2].map((k) => Math.max(...corners.map((c) => c[k])));
+    camera.center = low.map((v, k) => (v + high[k]) / 2);
+    camera.size = Math.hypot(...sub(high, low));
+    const { back, right, up } = axes();
+    camera.distance = Math.max(...corners.map((c) => {
+      const p = sub(c, camera.center);
+      return dot(p, back) + Math.max(Math.abs(dot(p, right)) / aspect(), Math.abs(dot(p, up))) / (slope() * 0.88);
+    }));
+  }
+  function eyeAndMatrix() {
+    const { back, right, up } = axes();
+    const distance = camera.distance / camera.zoom;
+    const target = [0, 1, 2].map((k) => camera.center[k] + right[k] * camera.pan[0] + up[k] * camera.pan[1]);
+    const eye = target.map((v, k) => v + back[k] * distance);
+    const near = Math.max(distance / 100, 0.005), far = distance + camera.size * 4;
+    const view = new Float32Array([right[0], up[0], back[0], 0, right[1], up[1], back[1], 0, right[2], up[2], back[2], 0, -dot(right, eye), -dot(up, eye), -dot(back, eye), 1]);
+    const projection = new Float32Array([1 / (slope() * aspect()), 0, 0, 0, 0, 1 / slope(), 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]);
+    return { eye, back, right, up, matrix: multiply(projection, view) };
+  }
+
+  let gl = null, program = null, locations = null;
+  function startGl() {
+    gl = canvas.getContext("webgl", { antialias: true });
+    if (!gl) return;
+    const compile = (type, source) => {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      return shader;
+    };
+    const float = (v) => v.toFixed(4);
+    const light = LIGHTS.map(([l, power]) => `${float(power)} * max(0.0, dot(n, vec3(${l.map(float).join(", ")})))`).join(" + ");
+    program = gl.createProgram();
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, "attribute vec3 position, normal; uniform mat4 matrix; uniform vec3 offset; varying vec3 n; void main() { n = normal; gl_Position = matrix * vec4(position + offset, 1.0); }"));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, `precision mediump float; varying vec3 n; uniform vec3 color; uniform float flat_; void main() { float b = ${float(AMBIENT)} + ${light}; gl_FragColor = vec4(color * mix(b, 1.0, flat_), 1.0); }`));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { gl = null; return; }
+    locations = { position: gl.getAttribLocation(program, "position"), normal: gl.getAttribLocation(program, "normal") };
+    for (const name of ["matrix", "offset", "color", "flat_"]) locations[name] = gl.getUniformLocation(program, name);
+  }
+  function upload(mesh) {
+    if (!gl) return;
+    mesh.buffers = ["positions", "normals", "lines"].map((name) => {
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh[name], gl.STATIC_DRAW);
+      return buffer;
+    });
+  }
+  const sheets = ({ sheetCount: n, sheetLabel }) => `${n} ${n === 1 ? "sheet" : "sheets"}, ${sheetLabel}`;
+  const colorOf = (mesh) => (mesh.name === selected ? SELECTED : mesh.color);
+
+  function drawGl(matrix) {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(...BACKGROUND, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(1, 1);
+    gl.useProgram(program);
+    gl.uniformMatrix4fv(locations.matrix, false, matrix);
+    const bind = (location, buffer) => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.enableVertexAttribArray(location);
+      gl.vertexAttribPointer(location, 3, gl.FLOAT, false, 0, 0);
+    };
+    for (const mesh of visible()) {
+      gl.uniform3fv(locations.offset, offset(mesh.name));
+      gl.uniform3fv(locations.color, colorOf(mesh));
+      gl.uniform1f(locations.flat_, 0);
+      bind(locations.position, mesh.buffers[0]);
+      bind(locations.normal, mesh.buffers[1]);
+      gl.drawArrays(gl.TRIANGLES, 0, mesh.positions.length / 3);
+      gl.uniform3fv(locations.color, colorOf(mesh).map((c) => c * 0.45));
+      gl.uniform1f(locations.flat_, 1);
+      gl.disableVertexAttribArray(locations.normal);
+      bind(locations.position, mesh.buffers[2]);
+      gl.drawArrays(gl.LINES, 0, mesh.lines.length / 3);
+    }
+  }
+
+  function drawSoftware(matrix) {
+    const context = canvas.getContext("2d");
+    const width = canvas.width, height = canvas.height;
+    const image = context.createImageData(width, height), depth = new Float32Array(width * height).fill(Infinity);
+    for (let i = 0; i < image.data.length; i += 4) image.data.set([238, 242, 246, 255], i);
+    for (const mesh of visible()) {
+      const o = offset(mesh.name), color = colorOf(mesh), p = mesh.positions;
+      const project = (i) => {
+        const x = p[i] + o[0], y = p[i + 1] + o[1], z = p[i + 2] + o[2];
+        const row = (r) => matrix[r] * x + matrix[4 + r] * y + matrix[8 + r] * z + matrix[12 + r];
+        const w = row(3);
+        return [(row(0) / w + 1) * width / 2, (1 - row(1) / w) * height / 2, row(2) / w, w];
+      };
+      for (let i = 0; i < p.length; i += 9) {
+        const a = project(i), b = project(i + 3), c = project(i + 6);
+        const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        if (!area || Math.min(a[3], b[3], c[3]) <= 0) continue;
+        const shade = brightness([mesh.normals[i], mesh.normals[i + 1], mesh.normals[i + 2]]) * 255;
+        const left = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]))), right = Math.min(width - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
+        const top = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1]))), bottom = Math.min(height - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
+        for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
+          const v = ((x + 0.5 - a[0]) * (c[1] - a[1]) - (y + 0.5 - a[1]) * (c[0] - a[0])) / area;
+          const w = ((b[0] - a[0]) * (y + 0.5 - a[1]) - (b[1] - a[1]) * (x + 0.5 - a[0])) / area;
+          if (v < 0 || w < 0 || v + w > 1) continue;
+          const z = a[2] + v * (b[2] - a[2]) + w * (c[2] - a[2]), at = y * width + x;
+          if (z >= depth[at]) continue;
+          depth[at] = z;
+          for (let k = 0; k < 3; k++) image.data[at * 4 + k] = color[k] * shade;
+        }
+      }
+    }
+    context.putImageData(image, 0, 0);
+  }
+
+  let queued = false;
+  function draw() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      if (!meshes.length || !canvas.clientWidth) return;
+      const scale = gl ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+      const width = Math.round(canvas.clientWidth * scale), height = Math.round(canvas.clientHeight * scale);
+      if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+      const { matrix } = eyeAndMatrix();
+      if (gl) drawGl(matrix); else drawSoftware(matrix);
+    });
+  }
+
+  function setView(name) {
+    [camera.yaw, camera.pitch] = VIEWS[name];
+    camera.zoom = 1;
+    camera.pan = [0, 0];
+    frame();
+    draw();
+  }
+
+  /** The part under a point: exact ray against every shown triangle. */
+  function pick(clientX, clientY) {
+    const box = canvas.getBoundingClientRect(), { eye, back, right, up } = eyeAndMatrix();
+    const x = (((clientX - box.left) / box.width) * 2 - 1) * slope() * aspect(), y = (1 - ((clientY - box.top) / box.height) * 2) * slope();
+    const ray = unit([0, 1, 2].map((k) => right[k] * x + up[k] * y - back[k]));
+    let nearest = Infinity, name = null;
+    for (const mesh of visible()) {
+      const from = sub(eye, offset(mesh.name)), p = mesh.positions;
+      for (let i = 0; i < p.length; i += 9) {
+        const a = [p[i], p[i + 1], p[i + 2]];
+        const e1 = [p[i + 3] - a[0], p[i + 4] - a[1], p[i + 5] - a[2]], e2 = [p[i + 6] - a[0], p[i + 7] - a[1], p[i + 8] - a[2]];
+        const h = cross(ray, e2), det = dot(e1, h);
+        if (Math.abs(det) < 1e-12) continue;
+        const s = sub(from, a), u = dot(s, h) / det, q = cross(s, e1), v = dot(ray, q) / det;
+        if (u < 0 || v < 0 || u + v > 1) continue;
+        const t = dot(e2, q) / det;
+        if (t > 0 && t < nearest) { nearest = t; name = mesh.name; }
+      }
+    }
+    return name;
+  }
+
+  // --- Panels ---
+  const furniture = () => design.parts.filter((p) => !p.instances.some((i) => testPieces.has(i.instanceId)));
+  const sizeOf = (part) => ["length", "width", "thickness"].map((k) => mm(part.nominalSizeMm[k])).join(" × ") + " mm";
+  const GRAIN = { length: "along the length", width: "along the width" };
+
+  function showPart(name) {
+    selected = name === selected ? null : name;
+    if (selected && testPieces.has(selected) && !$("coupon").checked) { $("coupon").checked = true; frame(); }
+    for (const button of $("part-buttons").children) button.setAttribute("aria-pressed", String(button.dataset.part === selected));
+    const part = selected ? design.parts.find((p) => p.instances.some((i) => i.instanceId === selected)) : null;
+    const detail = [];
+    if (part) {
+      const cuts = design.operations.filter((o) => o.partId === part.partId);
+      detail.push(
+        el("h2", {}, part.name),
+        facts([
+          ["Size", sizeOf(part)],
+          ["Quantity", String(part.quantity)],
+          ["Grain", GRAIN[part.grainDirection] || "not specified"],
+          ["Cuts", [...new Set(cuts.map((o) => o.dxfLayer))].join(", ") || "none"],
+        ]),
+      );
+      if (part.files.svg) detail.push(el("img", { className: "drawing", src: root + part.files.svg, alt: `Dimensioned drawing of ${part.name}` }));
+      detail.push(el("div", { className: "buttons" },
+        part.files.dxf ? link(part.files.dxf, "DXF", true) : null,
+        link(part.files.step, "STEP", true),
+        part.files.svg ? link(part.files.svg, "Drawing (SVG)") : null,
+        part.files.shaperSvg ? link(part.files.shaperSvg, "Shaper Origin SVG (experimental)") : null));
+    } else {
+      const shown = meshes.filter((m) => !testPieces.has(m.name));
+      const span = [0, 2, 1].map((k) => Math.max(...shown.map((m) => m.max[k])) - Math.min(...shown.map((m) => m.min[k])));
+      const sheet = design.nesting, first = furniture().find((p) => p.process === "sheet-cnc");
+      detail.push(
+        el("h2", {}, "What this makes"),
+        facts([
+          ["Size", span.map((v) => mm(v * 1000)).join(" × ") + " mm (width, depth, height)"],
+          ["Pieces", `${shown.length}` + (testPieces.size ? `, plus ${testPieces.size} small test pieces to check the fit` : "")],
+          ["Stock", sheet ? sheets(sheet) : null],
+          ["Thickness", first ? `${mm(first.nominalSizeMm.thickness)} mm, ${first.thicknessBasis === "measured" ? "entered as a measured value" : "nominal: measure yours and rebuild"}` : null],
+          ["Bit", sheet ? `${mm(sheet.cutterDiameterMm)} mm` : null],
+          ["Fit", (() => { const fit = design.joints.map((j) => j.fit).find((f) => f?.clearanceMm); return fit ? `${mm(fit.clearanceMm)} mm wider than the wood on each side (not yet tested on wood)` : null; })()],
+        ]),
+        el("p", { className: "muted" }, "Choose a part above, or in the 3D model, for its drawing and files."),
+      );
+    }
+    $("part-detail").replaceChildren(...detail);
+    draw();
+  }
+
+  function showSheet() {
+    const sheet = design.nesting;
+    if (!sheet) { $("panel-sheet").replaceChildren(el("p", {}, "This design has no sheet parts.")); return; }
+    const file = (purpose) => sheet.files.filter((f) => f.purpose === purpose);
+    const many = sheet.sheetCount > 1;
+    $("panel-sheet").replaceChildren(
+      el("h2", {}, sheets(sheet)),
+      el("img", { className: "drawing", src: root + "drawings/sheet-estimate.svg", alt: `Suggested layout of ${sheet.placements.length} pieces on ${sheet.sheetLabel}` }),
+      el("div", { className: "buttons" },
+        ...file("parts").map((f) => link(f.path, many ? `Sheet ${f.sheetNumber} DXF` : "Sheet DXF", true)),
+        ...file("fit-coupon").map((f) => link(f.path, "Test pieces DXF (cut first)", true)),
+        link("drawings/sheet-estimate.svg", "Layout (SVG)")),
+      facts([
+        ["Laid out for", `a ${mm(sheet.cutterDiameterMm)} mm bit`],
+        ["Between parts", `at least ${mm(sheet.partSpacingMm)} mm`],
+        ["Sheet edge", `at least ${mm(sheet.edgeMarginMm)} mm`],
+        ["Does not fit", sheet.unplacedInstanceIds.join(", ")],
+      ]),
+      el("p", { className: "note" }, SAFETY),
+    );
+  }
+
+  const table = (head, rows) => el("table", {}, el("thead", {}, el("tr", {}, ...head.map((h) => el("th", { scope: "col" }, h)))),
+    el("tbody", {}, ...rows.map((row) => el("tr", {}, ...row.map((cell) => el("td", {}, String(cell)))))));
+  function showMaterials() {
+    const amount = (h) => (h.requiredQuantity === null ? h.quantityStatus : `${h.requiredQuantity} ${h.unit}`);
+    $("panel-list").replaceChildren(
+      el("h2", {}, "Parts"),
+      table(["Part", "Qty", "Size (mm)"], design.parts.map((p) => [p.name, p.quantity, sizeOf(p).replace(" mm", "")])),
+      el("h2", {}, "Hardware and supplies"),
+      design.hardware.length ? table(["Item", "Qty"], design.hardware.map((h) => [h.description, amount(h)])) : el("p", {}, "None."),
+      el("div", { className: "buttons" }, link("bom.csv", "Parts (CSV)", true), link("hardware.csv", "Hardware (CSV)", true)),
+    );
+  }
+
+  const STATUS = { fail: "Failed", review_required: "Needs a person", unknown: "Unknown", pass: "Passed", not_applicable: "Does not apply" };
+  function showChecks(checks) {
+    const order = Object.keys(STATUS), count = (s) => checks.filter((c) => c.status === s).length;
+    $("panel-checks").replaceChildren(
+      el("h2", {}, order.filter(count).map((s) => `${STATUS[s]}: ${count(s)}`).join(" · ")),
+      el("p", { className: "muted" }, "Software checks on the files. They do not test strength, fit, or a real cut."),
+      el("div", {}, ...[...checks].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status)).map((c) =>
+        el("div", { className: "check" }, el("span", { className: `status ${c.status}` }, STATUS[c.status] || c.status), " ", el("code", {}, c.checkId), el("div", { className: "muted" }, c.explanation)))),
+    );
+  }
+
+  const TABS = ["parts", "sheet", "list", "checks"];
+  function openTab(name, focus) {
+    for (const tab of TABS) {
+      const active = tab === name;
+      $("tab-" + tab).setAttribute("aria-selected", String(active));
+      $("tab-" + tab).tabIndex = active ? 0 : -1;
+      $("panel-" + tab).hidden = !active;
+    }
+    if (focus) $("tab-" + name).focus();
+    remember();
+  }
+  const currentTab = () => TABS.find((t) => !$("panel-" + t).hidden) || "parts";
+
+  // --- Input ---
+  for (const tab of TABS) $("tab-" + tab).addEventListener("click", () => openTab(tab));
+  document.querySelector('[role="tablist"]').addEventListener("keydown", (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (step) openTab(TABS[(TABS.indexOf(currentTab()) + step + TABS.length) % TABS.length], true);
+  });
+  for (const button of document.querySelectorAll("[data-view]")) button.addEventListener("click", () => setView(button.dataset.view));
+  $("explode").addEventListener("input", (e) => { pulled = Number(e.target.value) / 100; frame(); draw(); });
+  $("coupon").addEventListener("change", (e) => {
+    if (!e.target.checked && testPieces.has(selected)) showPart(selected);
+    frame();
+    draw();
+  });
+
+  const turn = (dx, dy) => { camera.yaw -= dx; camera.pitch = Math.max(-1.48, Math.min(1.48, camera.pitch + dy)); };
+  const zoom = (factor) => { camera.zoom = Math.max(0.4, Math.min(8, camera.zoom * factor)); };
+  const pointers = new Map();
+  let travelled = 0;
+  canvas.addEventListener("pointerdown", (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    if (!pointers.size) travelled = 0;
+    pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    const last = pointers.get(e.pointerId);
+    if (!last) return;
+    const now = [e.clientX, e.clientY], dx = now[0] - last[0], dy = now[1] - last[1];
+    travelled += Math.hypot(dx, dy);
+    if (pointers.size === 2) {
+      const other = [...pointers].find(([id]) => id !== e.pointerId)[1];
+      zoom(Math.hypot(now[0] - other[0], now[1] - other[1]) / Math.max(1, Math.hypot(last[0] - other[0], last[1] - other[1])));
+      turn(0, dy * 0.004);
+    } else if (e.shiftKey || e.buttons === 2) {
+      const metres = (2 * slope() * camera.distance) / camera.zoom / Math.max(1, canvas.clientHeight);
+      camera.pan = [camera.pan[0] - dx * metres, camera.pan[1] + dy * metres];
+    } else turn(dx * 0.008, dy * 0.008);
+    pointers.set(e.pointerId, now);
+    draw();
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    if (pointers.delete(e.pointerId) && !pointers.size && travelled < 6) {
+      const name = pick(e.clientX, e.clientY);
+      if (name) { openTab("parts"); if (name !== selected) showPart(name); }
+    }
+  });
+  canvas.addEventListener("pointercancel", (e) => pointers.delete(e.pointerId)); // the page took the swipe to scroll
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+  canvas.addEventListener("wheel", (e) => {
+    if (document.documentElement.scrollHeight > window.innerHeight + 1 && !e.ctrlKey) return; // let the page scroll
+    e.preventDefault();
+    zoom(Math.exp(-e.deltaY * 0.001));
+    draw();
+  }, { passive: false });
+  canvas.addEventListener("keydown", (e) => {
+    const act = { ArrowLeft: () => turn(-0.12, 0), ArrowRight: () => turn(0.12, 0), ArrowUp: () => turn(0, 0.12), ArrowDown: () => turn(0, -0.12), "+": () => zoom(1.15), "=": () => zoom(1.15), "-": () => zoom(1 / 1.15) }[e.key];
+    if (act) { e.preventDefault(); act(); draw(); }
+  });
+  canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
+  canvas.addEventListener("webglcontextrestored", () => { startGl(); meshes.forEach(upload); draw(); });
+  new ResizeObserver(() => { frame(); draw(); }).observe(canvas);
+
+  // --- Loading ---
+  let loading = 0, sample = null;
+  const HELP = location.protocol === "file:"
+    ? "Browsers do not let a page opened from disk load its model. Run “mycuts view” on this folder instead. The drawings, DXF, and STEP files open normally."
+    : "Reload the page to try again.";
+  async function load(tab) {
+    const turnNumber = ++loading;
+    const get = async (path, as) => {
+      const response = await fetch(root + path);
+      if (!response.ok) throw new Error(`${path} is missing (${response.status}).`);
+      return response[as]();
+    };
+    $("stage-message").hidden = false;
+    $("stage-message").textContent = "Loading the model…";
+    try {
+      const [resolved, map, glb, checks] = await Promise.all([
+        get("resolved-design.json", "json"), get("preview/part-map.json", "json"), get("preview/assembly.glb", "arrayBuffer"), get("checks.json", "json"),
+      ]);
+      if (turnNumber !== loading) return; // another size was chosen meanwhile
+      for (const mesh of meshes) for (const buffer of mesh.buffers || []) gl.deleteBuffer(buffer);
+      design = resolved;
+      partMap = map;
+      testPieces = new Set((design.nesting?.files || []).filter((f) => f.purpose === "fit-coupon").flatMap((f) => f.instanceIds));
+      meshes = parseGlb(glb);
+      meshes.forEach((mesh, i) => { mesh.color = WOOD[i % WOOD.length]; upload(mesh); });
+      $("coupon").checked = false;
+      $("coupon-label").hidden = !testPieces.size;
+      const names = design.parts.flatMap((p) => p.instances.map((i) => i.instanceId));
+      $("part-buttons").replaceChildren(...names.map((name) => {
+        const button = el("button", { type: "button", onclick: () => showPart(name) }, name);
+        button.dataset.part = name;
+        return button;
+      }));
+      selected = null;
+      showPart(null);
+      showSheet();
+      showMaterials();
+      showChecks(checks);
+      openTab(TABS.includes(tab) ? tab : currentTab());
+      setView("angle");
+      $("stage-message").hidden = true;
+      document.body.dataset.ready = gl ? "webgl" : "software";
+    } catch (error) {
+      if (turnNumber !== loading) return;
+      $("stage-message").textContent = `The model did not load. ${HELP} (${error.message})`;
+      document.body.dataset.ready = "error";
+    }
+  }
+
+  function choose(slug, tab) {
+    sample = showcase.samples.find((s) => s.slug === slug) || showcase.samples[0];
+    root = `./samples/${sample.slug}/`;
+    for (const button of $("sample-buttons").children) button.setAttribute("aria-pressed", String(button.dataset.slug === sample.slug));
+    $("sample-zip").href = `./downloads/${sample.zip}`;
+    $("sample-zip").textContent = `Download all files (ZIP, ${sample.zipSize})`;
+    $("sample-note").textContent = sample.note;
+    delete document.body.dataset.ready;
+    return load(tab);
+  }
+  /** Keeps the chosen size and tab in the address, so a shared link opens the same thing. */
+  function remember() {
+    if (sample) history.replaceState(null, "", `#${sample.slug}/${currentTab()}`);
+  }
+  const fromAddress = () => location.hash.slice(1).split("/");
+
+  $("hint").textContent = matchMedia("(pointer: coarse)").matches
+    ? "Swipe sideways to turn, pinch to zoom, tap a part for its files."
+    : "Drag to turn, scroll to zoom, Shift+drag to move, click a part for its files.";
+  startGl();
+  if (showcase) {
+    $("samples").hidden = false;
+    $("sample-buttons").replaceChildren(...showcase.samples.map((s) => {
+      const button = el("button", { type: "button", onclick: () => choose(s.slug) }, s.label);
+      button.dataset.slug = s.slug;
+      return button;
+    }));
+    $("site-links").hidden = false;
+    $("site-links").replaceChildren(...showcase.links.map((l) => el("a", { href: l.href }, l.text)));
+    window.addEventListener("hashchange", () => choose(...fromAddress()));
+    choose(...fromAddress());
+  } else load();
+})();
+</script>
+</body>
+</html>

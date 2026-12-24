@@ -595,7 +595,7 @@ def verify_drawings(package: Path, resolved: dict[str, Any]) -> list[str]:
             problems.append("preview/viewer.html is missing")
         else:
             html_text = viewer_path.read_text(encoding="utf-8")
-            if "./assembly.glb" not in html_text or "./part-map.json" not in html_text:
+            if "/assembly.glb" not in html_text or "/part-map.json" not in html_text:
                 problems.append(
                     "preview/viewer.html does not reference assembly.glb and part-map.json"
                 )

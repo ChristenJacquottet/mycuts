@@ -98,6 +98,18 @@ shop-bundle: build-reference
     Copy-Item -ErrorAction Stop docs/operations/p0-03-shop-review.md out/shop-review/REVIEW-REQUEST.md
     @Write-Output "Bundle ready: out/shop-review. Sending it needs the founder's authorization (SPEC §29.1)."
 
+# Build the static showcase into site/ from three real CLI builds. Deploy that folder anywhere.
+showcase:
+    {{py}} scripts/build_pages_site.py --out site
+
+# Open the built showcase in Chrome at desktop and phone sizes, with and without WebGL.
+showcase-check:
+    node scripts/check-showcase.ts site
+
+# Recapture the README pictures, hero GIF, and link-preview card from the built showcase.
+media:
+    node scripts/render-media.ts site
+
 # Dependency license inventory (Apache-2.0 compatibility review, SPEC §24.3).
 licenses:
     pnpm licenses list --prod

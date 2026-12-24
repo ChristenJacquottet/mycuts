@@ -1,10 +1,11 @@
-# Static GitHub Pages 3D interactive viewer, canonical schemas, and sample package ZIP.
-# Manual trigger while the repository is private so pushes to main stay 100% green.
+# Builds, checks, and publishes the interactive showcase to GitHub Pages.
+# It runs only when started by hand: Actions > pages > Run workflow. Before the first run, set
+# Settings > Pages > Source to "GitHub Actions". Publishing needs a public repository or a paid plan.
 name: pages
 
 on:
   workflow_dispatch:
-  # Uncomment when flipping the repository public so main publishes Pages automatically:
+  # To publish on every push to main, uncomment:
   # push:
   #   branches: [main]
 
@@ -22,13 +23,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
       - uses: astral-sh/setup-uv@v10.3.3
         with:
           version: "0.7.8"
-      - name: Install Python CAD compiler
-        run: uv sync --directory services/cad-engine --frozen --no-dev
-      - name: Build static showcase, schemas, and sample ZIP
-        run: services/cad-engine/.venv/bin/python scripts/build_pages_site.py --out site
+      - uses: extractions/setup-just@v4
+        with:
+          just-version: "1.46.0"
+      - run: just setup
+      - name: Build the samples through the CLI, then the site
+        run: just showcase
+      - name: Open the site in Chrome at desktop and phone sizes
+        run: just showcase-check
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
