@@ -82,7 +82,7 @@ The server reads and writes only inside its design folder.
 
 | Check | What happens |
 | --- | --- |
-| **Can the bit reach?** | mycuts rolls your bit along every edge of every part. If it would cut into the part, the build stops and names the part and place. |
+| **Can the bit reach?** | mycuts rolls your bit along every edge of every part. If it would cut into the part, the build stops and names the part and the largest bit that works. |
 | **Are the outlines closed?** | Every contour is one closed DXF polyline with true arcs. Each part's file is re-opened and compared with its 3D solid to within 0.02 mm. |
 | **Is there room between parts?** | Nested sheet DXFs keep one bit diameter plus 3 mm between parts, and at least 15 mm at the sheet edge. A part that does not fit is reported, never squeezed in. |
 | **Which way does the grain run?** | Legs and divider run vertically, along the tenons that carry the shelf. The sheet layout keeps that direction. |
