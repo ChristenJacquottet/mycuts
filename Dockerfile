@@ -40,7 +40,8 @@ COPY packages/repositories/contract-tests/package.json packages/repositories/con
 COPY packages/repositories/local/package.json packages/repositories/local/package.json
 RUN pnpm install --frozen-lockfile
 
-COPY services/cad-engine/pyproject.toml services/cad-engine/uv.lock services/cad-engine/README.md services/cad-engine/
+COPY services/cad-engine/pyproject.toml services/cad-engine/uv.lock services/cad-engine/README.md \
+    services/cad-engine/LICENSE services/cad-engine/LICENSE-HARDWARE services/cad-engine/NOTICE services/cad-engine/
 COPY services/cad-engine/src services/cad-engine/src
 RUN uv sync --directory services/cad-engine --frozen --no-dev
 

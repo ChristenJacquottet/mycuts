@@ -13,3 +13,9 @@ coverage/
 services/cad-engine/dist/
 /examples/**/builds/
 .DS_Store
+# Local settings, which can hold secrets or folder paths.
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+.cursor/mcp.json

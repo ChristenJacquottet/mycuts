@@ -43,6 +43,15 @@ function toRelativeSpecifier(fromFile: string, toFile: string): string {
   return rel.startsWith(".") ? rel : `./${rel}`;
 }
 
+// Before compiling (`--clean`): drop earlier output, so files deleted from the source are not
+// published. Everything else in dist/, such as wheels and media, is left alone.
+if (process.argv.includes("--clean")) {
+  for (const generated of ["apps", "packages"]) {
+    rmSync(join(distRoot, generated), { recursive: true, force: true });
+  }
+  process.exit();
+}
+
 // 0. Remove any nested `.gitignore` dropped by `uv build --out-dir dist` so `npm pack`
 // includes compiled files listed in package.json `files` (root `.gitignore` already ignores `/dist/`).
 const nestedGitignore = join(distRoot, ".gitignore");

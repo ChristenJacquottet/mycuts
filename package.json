@@ -50,7 +50,7 @@
     "node": ">=24.11.0 <25"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node scripts/prepare-dist.ts",
+    "build": "node scripts/prepare-dist.ts --clean && tsc -p tsconfig.build.json && node scripts/prepare-dist.ts",
     "cli": "node apps/cli/src/main.ts",
     "mcp": "node apps/mcp/src/main.ts"
   },

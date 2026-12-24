@@ -13,7 +13,12 @@ const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const FORBIDDEN_PATTERNS: Array<{ label: string; re: RegExp }> = [
   { label: "internal orca first-use path", re: new RegExp(`orca/${"first-use"}`, "i") },
   { label: "internal orca councils path", re: new RegExp(`orca/${"councils"}`, "i") },
-  { label: "personal workstation hostname", re: new RegExp(`desktop-${"6tb7oim"}`, "i") },
+  { label: "Windows workstation name", re: /\bdesktop-(?=[a-z]*\d)[a-z\d]{7}\b/i },
+  { label: "home folder path", re: /(?:c:[\\/]+users[\\/]+|\/Users\/|\/home\/)[a-z\d]/i },
+  {
+    label: "email address",
+    re: /[\w.+-]+@(?!example\.|(?:[\w-]+\.)*noreply\.)(?:[a-z\d-]+\.)+(?:com|net|org|io|co|dev)\b/i,
+  },
   { label: "private feature branch name", re: new RegExp(`windows-mcp-${"first-use"}`, "i") },
   { label: "internal trial model label (Sonnet)", re: new RegExp(`Sonnet\\s+${"5\\.5"}`) },
   { label: "internal trial model label (Codex)", re: new RegExp(`Codex\\s+${"Terra"}`) },
