@@ -65,3 +65,4 @@ The observation that would make this decision wrong.
 | [021](ADR-021-tab-and-slot-dogbone-joint.md) | CNC tab-and-slot joinery with dogbone corner relief | Accepted for software; physical fit coupon pending |
 | [022](ADR-022-cuttable-tab-and-slot-geometry.md) | Bit reach, joint clearance, and grain for tab-and-slot parts | Accepted for software; coupon and joint review pending |
 | [023](ADR-023-joined-dxf-and-nested-sheets.md) | Joined DXF contours and nested sheet files | Accepted for software; no CAM import recorded |
+| [024](ADR-024-static-landing-page.md) | A static landing page in front of the kit explorer | Accepted |

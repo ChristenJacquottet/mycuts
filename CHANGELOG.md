@@ -12,6 +12,10 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
 
 ### Added
 
+- **Landing page ([ADR-024](docs/adr/ADR-024-static-landing-page.md)):** the site now opens on a page
+  where you describe a monitor riser, see it apart or packed in a box, choose plans, a flat pack, or
+  assembly, and save a four-page assembly guide as a PDF for your size. Nothing is ordered or
+  booked: cutting, delivery, and assembly are previews.
 - **Nested sheet DXFs ([ADR-023](docs/adr/ADR-023-joined-dxf-and-nested-sheets.md)):**
   `sheets/sheet-<n>.dxf` lays the parts out on the smallest quarter, half, or full sheet that holds
   them. Parts sit one bit diameter plus 3 mm apart. Fit coupon pieces get their own file on the
@@ -25,6 +29,8 @@ only through the evidence process in `SPEC.md` §12, never through a change reco
 
 ### Changed
 
+- **The playground moved to `kits/`.** Old links to a size and tab are forwarded. ZIP, sample, and
+  schema addresses are the same.
 - **DXF convention `mycuts.dxf-operations@0.3.0`:** every contour is one closed polyline with true
   arcs, instead of loose lines and arcs. Older packages still verify.
 - **`riser.monitor.v1@0.2.0` ([ADR-022](docs/adr/ADR-022-cuttable-tab-and-slot-geometry.md)),

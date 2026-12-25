@@ -35,4 +35,19 @@ Keep the existing showcase, kit archives, fabrication checks and self-hosting in
 
 ## Source history
 
-The first commit adding this folder preserves the editable React study in `prototype/`. Use the history of this directory to recover that version if the components have moved into the product. The desktop and phone captures are the visual reference. The source study uses independent motion and browser controls where needed. Product navigation, sample generation and final hosting paths belong to the application.
+The page is live code in [`apps/landing`](../../../apps/landing), starting at `src/main.tsx`. The
+images and notes here stay as the visual reference.
+
+The original editable study, as approved, is pinned at
+[commit 772cd22](https://github.com/ChristenJacquottet/mycuts/tree/772cd22f5cb04d33605c2092aa7f4b775340dc3a/docs/brainstorm/landing-page/prototype).
+
+Run these from the repository root, after `just setup`:
+
+```bash
+just landing         # edit the page with live reload
+just showcase        # build the whole site into site/: the page, the kit explorer, and the ZIPs
+just showcase-check  # walk through the built site in Chrome at desktop and phone sizes
+node scripts/check-landing.ts site --shots out/landing   # the same for this page, with pictures
+```
+
+[ADR-024](../../adr/ADR-024-static-landing-page.md) records how the page fits into the site.

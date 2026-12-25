@@ -13,9 +13,12 @@ on your computer. There is no account, cloud service, or API key.
 
 ## Try it in your browser
 
-**[Open the playground](https://christenjacquottet.github.io/mycuts/)**, on a phone or a computer.
+**[Open the playground](https://christenjacquottet.github.io/mycuts/kits/)**, on a phone or a computer.
 Turn the riser, pull it apart, look at the cut sheet, and download real DXF, SVG, and STEP files.
 There is nothing to install. The sizes there are pre-built. To make your own, install mycuts.
+
+The [front page](https://christenjacquottet.github.io/mycuts/) draws a riser from a sentence and saves
+its cut list and assembly guide. Its delivery and assembly options are previews: nothing is ordered.
 
 ## Install and build your own
 
@@ -155,13 +158,14 @@ These do not exist yet:
 ```bash
 just check           # formatting, types, and fast tests
 just test            # all of that, plus real geometry and full CLI and MCP runs
-just showcase        # build the playground into site/
-just showcase-check  # open it in Chrome at desktop and phone sizes
+just landing         # work on the landing page with live reload
+just showcase        # build the landing page and playground into site/
+just showcase-check  # open both in Chrome at desktop and phone sizes
 ```
 
-CI is set up for Linux, macOS, and Windows. TypeScript holds the commands, the CLI (`apps/cli`), and
-the MCP server (`apps/mcp`). Python builds the geometry (`services/cad-engine`). Designs live in
-`packages/catalog`. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the
+CI is set up for Linux, macOS, and Windows. TypeScript holds the commands, the CLI (`apps/cli`),
+the MCP server (`apps/mcp`), and the landing page (`apps/landing`). Python builds the geometry
+(`services/cad-engine`). Designs live in `packages/catalog`. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the
 [decision records](docs/adr/README.md). Report security problems as [SECURITY.md](SECURITY.md) says.
 
 ## License
