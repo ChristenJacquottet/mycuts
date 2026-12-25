@@ -1,0 +1,305 @@
+.fk-manual {
+  min-width: 0;
+  scroll-margin-top: 28px;
+}
+.fk-manual dialog {
+  width: min(96vw, 790px);
+  padding: 0;
+  border: none;
+  max-height: 95dvh;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 8px;
+}
+.fk-manual dialog::backdrop {
+  background: #081f42bc;
+  backdrop-filter: blur(6px);
+}
+html:has(.fk-manual dialog[open]),
+html:has(.fk-info[open]) {
+  overflow: hidden;
+}
+.fk-guide {
+  container-type: inline-size;
+}
+.fk-manual dialog .fk-guide {
+  padding: 0 clamp(12px, 2vw, 26px);
+}
+.fk-guide-heading,
+.fk-guide-heading > span,
+.fk-step-actions,
+.fk-guide .fk-part-key,
+.fk-guide .fk-part-key span,
+.fk-reader-bar,
+.fk-index,
+.fk-folio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fk-reader-bar {
+  gap: 12px;
+  margin: 0 0 13px;
+  color: var(--mid);
+  font-size: 14px;
+}
+.fk-manual dialog .fk-reader-bar {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  padding: 12px 0;
+  margin: 0;
+  z-index: 3;
+}
+.fk-index {
+  gap: 0;
+  border: 1px solid var(--line);
+  background: #f9fcff;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.fk-reader-bar button {
+  font-size: 14px;
+  min-height: 39px;
+  gap: 6px;
+  white-space: nowrap;
+}
+.fk-index button {
+  padding: 0 clamp(8px, 2.2cqw, 17px);
+}
+.fk-index button + button {
+  border-left: 1px solid #cbdaf2;
+}
+.fk-index button span {
+  font:
+    500 11px "FK Plex",
+    monospace;
+}
+.fk-index button[aria-current],
+.fk-index button[aria-current]:hover:not(:disabled) {
+  color: white;
+  background: var(--blue);
+}
+.fk-index button:focus-visible {
+  outline-offset: -3px;
+}
+.fk-index button[aria-current]:focus-visible {
+  outline-color: white;
+}
+.fk-pdf {
+  margin-left: auto;
+  color: var(--blue);
+}
+.fk-reader-bar .fk-zoom {
+  width: 34px;
+}
+.fk-sheet {
+  padding: 0 5%;
+  background: white;
+  border: 1px solid #b1c5e4;
+  box-shadow:
+    0 4px white,
+    0 5px #b3c9e4,
+    0 9px white,
+    0 10px #b3c9e4,
+    0 17px 30px #26497a19;
+}
+.fk-guide-heading,
+.fk-folio,
+.fk-step-actions {
+  justify-content: space-between;
+}
+.fk-guide-heading {
+  min-height: clamp(56px, 10cqw, 80px);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4%;
+}
+.fk-guide-heading > span:first-child {
+  gap: 5px;
+  letter-spacing: -0.07em;
+  font-size: clamp(21px, 4cqw, 30px);
+  font-weight: 810;
+}
+.fk-guide-heading svg {
+  width: 1.1em;
+  color: var(--blue);
+}
+.fk-guide-heading .fk-mono {
+  color: var(--mid);
+  letter-spacing: 0.08em;
+}
+.fk-step-drawing {
+  background: #eef5fd;
+  border: 1px solid #cdddf1;
+}
+.fk-step-drawing svg {
+  display: block;
+  width: 100%;
+}
+.fk-explain {
+  padding: 5% 0;
+}
+.fk-guide h3 {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: clamp(24px, 4.6cqw, 36px);
+  margin-bottom: 12px;
+}
+.fk-guide h3 .fk-mono {
+  font-size: 0.72em;
+  letter-spacing: -0.05em;
+  color: var(--blue);
+}
+.fk-guide p {
+  font-size: clamp(16px, 2.8cqw, 20px);
+  line-height: 1.48;
+  min-height: 4.45em;
+  letter-spacing: -0.015em;
+}
+.fk-guide .fk-part-key {
+  font-size: clamp(13px, 2.22cqw, 15px);
+  font-weight: 510;
+  gap: 7px 15px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.fk-part-key b,
+.fk-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font:
+    500 12px/1 "FK Plex",
+    monospace;
+  color: var(--blue);
+  border: 1px solid #98b8fc;
+  border-radius: 50%;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  background: white;
+}
+.fk-letter {
+  margin-right: 8px;
+}
+.fk-folio {
+  border-top: 1px solid var(--line);
+  color: var(--mid);
+  padding: 3.2% 0;
+  flex-wrap: wrap;
+}
+.fk-folio :last-child {
+  color: var(--blue);
+}
+.fk-step-actions {
+  margin: 18px 0 0;
+  gap: 12px;
+}
+.fk-step-actions button {
+  font-size: 14px;
+  font-weight: 550;
+  min-height: 44px;
+}
+.fk-step-actions button:last-child {
+  color: var(--blue);
+}
+.fk-step-actions button:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.fk-manual dialog .fk-step-actions {
+  padding-bottom: 8px;
+}
+@container (max-width:560px) {
+  .fk-index button span {
+    display: none;
+  }
+  .fk-reader-bar {
+    gap: 7px;
+  }
+  .fk-reader-bar button {
+    font-size: 13px;
+  }
+  .fk-guide .fk-part-key {
+    font-size: 13px;
+    gap: 7px 12px;
+  }
+  .fk-guide p {
+    min-height: 5.95em;
+  }
+  .fk-guide .fk-folio {
+    font-size: 10px;
+  }
+}
+@container (max-width:405px) {
+  .fk-index button {
+    padding: 0 7px;
+  }
+  .fk-reader-bar .fk-zoom {
+    width: 26px;
+  }
+  .fk-reader-bar button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .fk-sheet {
+    padding: 0 4.5%;
+  }
+  .fk-guide p {
+    font-size: 15px;
+    min-height: 0;
+  }
+  .fk-guide .fk-part-key {
+    font-size: 12px;
+    gap: 7px 10px;
+  }
+  .fk-guide .fk-folio {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  .fk-guide .fk-part-key span {
+    gap: 5px;
+  }
+  .fk-folio span:first-child {
+    display: none;
+  }
+}
+@container (max-width:310px) {
+  .fk-index button {
+    padding: 0 5px;
+  }
+  .fk-reader-bar .fk-pdf svg {
+    display: none;
+  }
+  .fk-reader-bar {
+    gap: 4px;
+  }
+  .fk-guide-heading .fk-mono {
+    font-size: 10px;
+  }
+}
+@media (max-width: 540px) {
+  .fk-letter {
+    margin-right: 4px;
+    min-width: 18px;
+    height: 18px;
+    font-size: 10px;
+  }
+}
+@media (max-width: 380px) {
+  .fk-letter {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fk-step-drawing svg {
+    animation: fk-arrive 0.26s ease-out both;
+  }
+  @keyframes fk-arrive {
+    from {
+      opacity: 0.4;
+      transform: translateX(5px);
+    }
+  }
+}
