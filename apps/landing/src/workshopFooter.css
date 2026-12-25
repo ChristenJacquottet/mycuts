@@ -14,6 +14,10 @@
   color: var(--mid);
   letter-spacing: -0.01em;
 }
+.furniture .fk-third-party a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .fk-end {
   --print: #1645dc;
   background: var(--print);
@@ -65,8 +69,7 @@
   align-self: center;
   position: relative;
   background:
-    linear-gradient(90deg, #fff2 1px, transparent 1px),
-    linear-gradient(#fff2 1px, transparent 1px);
+    linear-gradient(90deg, #fff2 1px, transparent 1px), linear-gradient(#fff2 1px, transparent 1px);
   background-size: 22px 22px;
   mask-image: radial-gradient(ellipse 68% 70%, black 66%, transparent 94%);
 }
@@ -100,8 +103,8 @@
   border-top: 1px solid #ffffff90;
   background:
     repeating-linear-gradient(90deg, #ffffffa6 0 1px, transparent 1px 50px),
-    repeating-linear-gradient(90deg, #ffffff82 0 1px, transparent 1px 10px) left
-      top/100% 8px no-repeat;
+    repeating-linear-gradient(90deg, #ffffff82 0 1px, transparent 1px 10px) left top / 100% 8px
+    no-repeat;
 }
 .furniture .fk-end a:hover:not(:disabled) {
   color: #fff;
@@ -234,7 +237,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font:
-    500 13px/1.7 "FK Plex",
+    500 13px / 1.7 "FK Plex",
     monospace;
   letter-spacing: -0.02em;
   margin-top: 6px;
@@ -278,7 +281,7 @@
     padding: 38px 0 32px;
   }
   .fk-signature {
-    grid-column: 1/-1;
+    grid-column: 1 / -1;
   }
   .fk-links a {
     font-size: 14px;
@@ -298,7 +301,7 @@
     font-size: 12px;
   }
   .fk-colophon a:last-child {
-    grid-area: 1/2;
+    grid-area: 1 / 2;
     margin: 0;
   }
   .fk-fee > div {

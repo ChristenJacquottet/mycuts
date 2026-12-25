@@ -29,6 +29,8 @@ const TEXT_EXTENSIONS = new Set([
   ".txt",
   ".json",
   ".ts",
+  ".tsx",
+  ".css",
   ".js",
   ".py",
   ".yml",

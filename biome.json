@@ -14,6 +14,7 @@
       "*.ts",
       "!**/node_modules",
       "!**/dist",
+      "!**/public",
       "!**/generated",
       "!**/fixtures"
     ]
@@ -35,6 +36,25 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["apps/landing/**"],
+      "linter": {
+        "rules": {
+          "a11y": { "useSemanticElements": "off" },
+          "complexity": { "noImportantStyles": "off" },
+          "style": { "noDescendingSpecificity": "off" }
+        }
+      }
+    },
+    {
+      "includes": ["apps/landing/src/GuidePlate.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": { "noSvgWithoutTitle": "off" },
+          "suspicious": { "noArrayIndexKey": "off" }
+        }
+      }
+    },
     {
       "includes": ["**/tests/**"],
       "linter": {

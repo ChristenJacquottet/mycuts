@@ -1,4 +1,8 @@
-import { plywood } from "./furnitureDrawing";
+import { context2d, type Profiles, pattern, plywood, type View } from "./furnitureDrawing";
+import type { Kit } from "./furnitureKit";
+
+type Point2 = [number, number];
+type Point3 = [number, number, number];
 
 const blue = "#1649ef",
   navy = "#122951",
@@ -7,38 +11,42 @@ const blue = "#1649ef",
 const mark = new Path2D(
   "M0 3 19 12.5V21Q19 22 20 22.5L27 26V34L16 39.5V32.5Q16 31.5 15 31L11.5 29.25Q10 28.5 10 30.25V45H0Z M24 15 48 3V45H38V30.25Q38 28.5 36.5 29.25L32 31.5V24Q32 23 31 22.5L24 19Z",
 );
-let fibre;
-function paper(g) {
+let fibre: HTMLCanvasElement | undefined;
+function paper(g: CanvasRenderingContext2D) {
   if (!fibre) {
     fibre = document.createElement("canvas");
     fibre.width = fibre.height = 256;
-    const ctx = fibre.getContext("2d");
+    const ctx = context2d(fibre);
     let state = 15;
-    const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
+    const random = () => {
+      state = (state * 16807) % 2147483647;
+      return state / 2147483647;
+    };
     for (let i = 0; i < 14500; i++) {
       ctx.fillStyle = random() > 0.5 ? "#542b0c1c" : "#fff7e33d";
-      ctx.fillRect(
-        256 * random(),
-        256 * random(),
-        0.4 + random() * 3,
-        0.25 + random(),
-      );
+      ctx.fillRect(256 * random(), 256 * random(), 0.4 + random() * 3, 0.25 + random());
     }
   }
-  return g.createPattern(fibre, "repeat");
+  return pattern(g, fibre);
 }
 
 // Local box coordinates point right, toward the viewer, and up, in mm.
 // Affine planes keep the book, shipping label and print registered as the
 // camera rotates and the lid folds about the far long edge of the carton.
-export function drawPackage(canvas, kit, shape, [az, el], amount) {
+export function drawPackage(
+  canvas: HTMLCanvasElement,
+  kit: Kit,
+  shape: Profiles,
+  [az, el]: View,
+  amount: number,
+) {
   const cw = canvas.clientWidth,
     ch = canvas.clientHeight;
   if (!cw || !ch) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   canvas.width = cw * dpr;
   canvas.height = ch * dpr;
-  const g = canvas.getContext("2d");
+  const g = context2d(canvas);
   const grain = plywood(g),
     kraft = paper(g);
   const { width, depth, height, divider } = kit;
@@ -53,13 +61,10 @@ export function drawPackage(canvas, kit, shape, [az, el], amount) {
   const angle = (amount * 1.93) / 100,
     sin = Math.sin(angle),
     cos = Math.cos(angle);
-  const lid = (x, y) => [x, y * cos, h + y * sin];
-  const project = ([x, y, z]) => [
-    x * ca - y * sa,
-    (x * sa + y * ca) * se - z * ce,
-  ];
+  const lid = (x: number, y: number): Point3 => [x, y * cos, h + y * sin];
+  const project = ([x, y, z]: Point3): Point2 => [x * ca - y * sa, (x * sa + y * ca) * se - z * ce];
   const ends = [0, w]
-    .flatMap((x) => [[x, d, 0], [x, 0, 0], [x, d, h], lid(x, 0), lid(x, d)])
+    .flatMap((x): Point3[] => [[x, d, 0], [x, 0, 0], [x, d, h], lid(x, 0), lid(x, d)])
     .map(project);
   const xs = ends.map((p) => p[0]),
     ys = ends.map((p) => p[1]);
@@ -67,20 +72,17 @@ export function drawPackage(canvas, kit, shape, [az, el], amount) {
     right = Math.max(...xs),
     top = Math.min(...ys),
     bottom = Math.max(...ys);
-  const scale = Math.min(
-    (cw * 0.94) / (right - left),
-    (ch * 0.9) / (bottom - top),
-  );
+  const scale = Math.min((cw * 0.94) / (right - left), (ch * 0.9) / (bottom - top));
   g.scale(dpr, dpr);
   g.translate(cw / 2, ch / 2);
   g.scale(scale, scale);
   g.translate(-(left + right) / 2, -(top + bottom) / 2);
   g.lineJoin = "round";
-  const rect = (x, y, a, b, c) => {
+  const rect = (x: number, y: number, a: number, b: number, c: string | CanvasPattern) => {
     g.fillStyle = c;
     g.fillRect(x, y, a, b);
   };
-  function plane(pos, draw) {
+  function plane(pos: (x: number, y: number) => Point3, draw: () => void) {
     const a = project(pos(0, 0)),
       b = project(pos(1, 0)),
       c = project(pos(0, 1));
@@ -89,17 +91,20 @@ export function drawPackage(canvas, kit, shape, [az, el], amount) {
     draw();
     g.restore();
   }
-  function stamp(text, x, y, size, color = navy, weight = 600, mono = false) {
-    g.font =
-      weight +
-      " " +
-      size +
-      "px " +
-      (mono ? "'FK Plex',monospace" : "'FK Inter',sans-serif");
+  function stamp(
+    text: string,
+    x: number,
+    y: number,
+    size: number,
+    color = navy,
+    weight = 600,
+    mono = false,
+  ) {
+    g.font = `${weight} ${size}px ${mono ? "'FK Plex',monospace" : "'FK Inter',sans-serif"}`;
     g.fillStyle = color;
     g.fillText(text, x, y);
   }
-  function logo(x, y, s, color) {
+  function logo(x: number, y: number, s: number, color: string) {
     g.save();
     g.translate(x, y);
     g.scale(s / 48, s / 48);
@@ -109,7 +114,7 @@ export function drawPackage(canvas, kit, shape, [az, el], amount) {
     stamp("mycuts", 56, 40, 48, color, 810);
     g.restore();
   }
-  function card(a, b, color) {
+  function card(a: number, b: number, color: string) {
     rect(0, 0, a, b, color);
     rect(0, 0, a, b, kraft);
     g.strokeStyle = edge;
@@ -117,9 +122,12 @@ export function drawPackage(canvas, kit, shape, [az, el], amount) {
     g.strokeRect(0, 0, a, b);
     rect(1, 1, a - 2, 2, "#fff5d685");
   }
-  function line(points, color = navy, size = 2, fill) {
+  function line(points: Point2[], color = navy, size = 2, fill?: string) {
     g.beginPath();
-    points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    for (const [i, [x, y]] of points.entries()) {
+      if (i) g.lineTo(x, y);
+      else g.moveTo(x, y);
+    }
     if (fill) {
       g.fillStyle = fill;
       g.fill();
@@ -129,7 +137,7 @@ export function drawPackage(canvas, kit, shape, [az, el], amount) {
     g.strokeStyle = color;
     g.stroke();
   }
-  function stripes(x, y, len, color) {
+  function stripes(x: number, y: number, len: number, color: string) {
     for (let u = 0; u < len - 10; u += 9)
       line(
         [
@@ -141,7 +149,7 @@ export function drawPackage(canvas, kit, shape, [az, el], amount) {
       );
   }
   // Small line illustration printed on the lid and on the cover.
-  function riser(x, y, s, ink, bg) {
+  function riser(x: number, y: number, s: number, ink: string, bg: string) {
     g.save();
     g.translate(x, y);
     g.scale(s, s);
@@ -217,17 +225,16 @@ export function drawPackage(canvas, kit, shape, [az, el], amount) {
     }
     g.restore();
   }
-  function label(x, y, s) {
+  function label(x: number, y: number, s: number) {
     g.save();
     g.translate(x, y);
     g.scale(s, s);
     rect(0, 0, 214, 61, cream);
-    stamp("MC   /   RISER   " + width, 9, 17, 12, navy, 500, true);
-    for (let i = 0; i < 65; i++)
-      rect(9 + 3 * i, 25, 1 + ((i * 5) % 7) * 0.31, 26, navy);
+    stamp(`MC   /   RISER   ${width}`, 9, 17, 12, navy, 500, true);
+    for (let i = 0; i < 65; i++) rect(9 + 3 * i, 25, 1 + ((i * 5) % 7) * 0.31, 26, navy);
     g.restore();
   }
-  function printLid(inside) {
+  function printLid(inside: boolean) {
     card(w, d, inside ? "#d9a46d" : "#ce925c");
     const tone = inside ? navy : cream;
     if (!inside) rect(0, 0, w * 0.54, d, blue);
@@ -237,15 +244,7 @@ export function drawPackage(canvas, kit, shape, [az, el], amount) {
     g.scale(s, s);
     logo(0, -62, 80, tone);
     stamp("MONITOR RISER", 3, 63, 21, tone, 600, true);
-    stamp(
-      width + " × " + depth + " × " + height + " MM",
-      3,
-      91,
-      16,
-      tone,
-      500,
-      true,
-    );
+    stamp(`${width} × ${depth} × ${height} MM`, 3, 91, 16, tone, 500, true);
     g.restore();
     if (inside) {
       riser(w * 0.59, d * 0.5 - 55 * s, s, navy, "#deb07e");
@@ -294,8 +293,7 @@ export function drawPackage(canvas, kit, shape, [az, el], amount) {
     plane(
       (x, y) => [w / 2 + x, d / 2 - y, z],
       () => {
-        g.fillStyle =
-          z === board ? grain : ["#a56831", "#81451d", "#f9d59c"][z % 3];
+        g.fillStyle = z === board ? grain : ["#a56831", "#81451d", "#f9d59c"][z % 3];
         g.fill(shape.deck, "evenodd");
         if (z === board) {
           g.strokeStyle = "#824518";

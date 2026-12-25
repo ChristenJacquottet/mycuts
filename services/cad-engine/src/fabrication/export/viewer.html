@@ -690,9 +690,9 @@
 
   function choose(slug, tab) {
     sample = showcase.samples.find((s) => s.slug === slug) || showcase.samples[0];
-    root = `./samples/${sample.slug}/`;
+    root = `${showcase.root}samples/${sample.slug}/`;
     for (const button of $("sample-buttons").children) button.setAttribute("aria-pressed", String(button.dataset.slug === sample.slug));
-    $("sample-zip").href = `./downloads/${sample.zip}`;
+    $("sample-zip").href = `${showcase.root}downloads/${sample.zip}`;
     $("sample-zip").textContent = `Download all files (ZIP, ${sample.zipSize})`;
     $("sample-note").textContent = sample.note;
     delete document.body.dataset.ready;

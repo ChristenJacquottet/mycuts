@@ -23,9 +23,10 @@ cli("build", join(work, "desk"));
 cli("export", join(work, "desk"), "--output", join(work, "desk-package"));
 
 const site = await serve(siteFolder);
+const explorer = `${site.url}kits/`;
 const desk = await serve(join(work, "desk-package"));
 const browser = await launch(WITH_WEBGL);
-const page = await openPage(browser.port, site.url);
+const page = await openPage(browser.port, explorer);
 
 const size = (width: number, height: number, deviceScaleFactor = 1) =>
   page.send("Emulation.setDeviceMetricsOverride", {
@@ -84,7 +85,7 @@ const pull = async (from: number, to: number, steps: number) => {
   }
 };
 await size(1200, 675);
-await open(site.url);
+await open(explorer);
 await frame(8);
 await mouse("mousePressed", 340, 1);
 for (let i = 1; i <= 14; i++) {

@@ -1,8 +1,14 @@
-import { clamp, specs } from "./furnitureKit";
+import { clamp, type Kit, specs } from "./furnitureKit";
+
+/** Camera angle around the kit, then above it, in radians. */
+export type View = [azimuth: number, elevation: number];
+type Point2 = [number, number];
+type Point3 = [number, number, number];
+type Placement = (i: number, j: number, layer: number) => Point3;
 
 // The riser.monitor.v1 joint centers and board sizes in mm. Rounded profiles
 // illustrate the joinery. The manufacturing package includes cutter reliefs.
-export function profiles(kit) {
+export function profiles(kit: Kit) {
   const { width: w, depth: d, height: h, divider, notch } = kit;
   const { railWidth, railHeight } = specs(kit);
   const a = w / 2,
@@ -35,8 +41,7 @@ export function profiles(kit) {
   deck.closePath();
   const supports = divider ? [-x, 0, x] : [-x, x];
   for (const pos of supports)
-    for (const y of [y1, y2])
-      deck.roundRect(pos - 9.1, y - 0.1, 18.2, tab + 0.2, 2);
+    for (const y of [y1, y2]) deck.roundRect(pos - 9.1, y - 0.1, 18.2, tab + 0.2, 2);
   rail.rect(9 - x, z0, 2 * x - 18, railHeight);
   for (const pos of [-x, x]) rail.rect(pos - 9, mid - rTab / 2, 18, rTab);
   if (divider) rail.roundRect(-9.1, mid - rTab / 2 - 0.1, 18.2, rTab + 0.2, 2);
@@ -45,20 +50,37 @@ export function profiles(kit) {
   leg.roundRect(0, 45 - b, Math.min(10, z * 0.12), d - 90, [0, 5, 5, 0]);
   center.rect(0, -b, z, d - 50);
   center.rect(mid - rTab / 2, b - 50, rTab, 18);
-  for (const p of [leg, center])
-    for (const y of [y1, y2]) p.rect(z, y, 18, tab);
+  for (const p of [leg, center]) for (const y of [y1, y2]) p.rect(z, y, 18, tab);
   return { a, b, h, x, supports, railY, y1, y2, tab, rail, deck, leg, center };
 }
 
-let grain;
-export function plywood(g) {
+export type Profiles = ReturnType<typeof profiles>;
+
+/** Every browser that runs this page has a 2D canvas, so a missing one is a bug. */
+export function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const g = canvas.getContext("2d");
+  if (!g) throw new Error("This canvas already has another kind of context.");
+  return g;
+}
+
+export function pattern(g: CanvasRenderingContext2D, tile: HTMLCanvasElement): CanvasPattern {
+  const made = g.createPattern(tile, "repeat");
+  if (!made) throw new Error("The pattern tile is empty.");
+  return made;
+}
+
+let grain: HTMLCanvasElement | undefined;
+export function plywood(g: CanvasRenderingContext2D) {
   if (!grain) {
     grain = document.createElement("canvas");
     grain.width = 1240;
     grain.height = 540;
-    const ctx = grain.getContext("2d");
+    const ctx = context2d(grain);
     let seed = 714;
-    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
     ctx.fillStyle = "#eebd84";
     ctx.fillRect(0, 0, 1240, 540);
     for (let i = 0; i < 2800; i++) {
@@ -82,21 +104,20 @@ export function plywood(g) {
       ctx.fillRect(rand() * 1240, rand() * 540, rand() * 4, 0.7);
     }
   }
-  const pat = g.createPattern(grain, "repeat");
+  const pat = pattern(g, grain);
   pat.setTransform(new DOMMatrix().translate(-620, -270));
   return pat;
 }
 
-export function draw(canvas, shape, [az, el], amount) {
-  const { a, b, h, x, supports, railY, y1, y2, tab, rail, deck, leg, center } =
-    shape;
+export function draw(canvas: HTMLCanvasElement, shape: Profiles, [az, el]: View, amount: number) {
+  const { a, b, h, x, supports, railY, y1, y2, tab, rail, deck, leg, center } = shape;
   const w = canvas.clientWidth,
     hh = canvas.clientHeight;
   if (!w || !hh) return;
   const ratio = Math.min(window.devicePixelRatio || 1, 2.5);
   canvas.width = w * ratio;
   canvas.height = hh * ratio;
-  const g = canvas.getContext("2d");
+  const g = context2d(canvas);
   g.scale(ratio, ratio);
   const pat = plywood(g);
   const sa = Math.sin(az),
@@ -112,27 +133,23 @@ export function draw(canvas, shape, [az, el], amount) {
   const spanX = Math.max(a, x + out + 9);
   const spanY = b + slide;
   const halfX = spanX * Math.abs(ca) + spanY * Math.abs(sa);
-  const halfY =
-    (spanX * Math.abs(sa) + spanY * Math.abs(ca)) * se + (ce * top) / 2;
+  const halfY = (spanX * Math.abs(sa) + spanY * Math.abs(ca)) * se + (ce * top) / 2;
   const pad = w < 480 ? 23 : 37;
-  const scale = Math.min(
-    (w - 1.75 * pad) / (2 * halfX),
-    (hh - 1.55 * pad) / (2 * halfY),
-  );
-  const project = (X, Y, Z) => [
+  const scale = Math.min((w - 1.75 * pad) / (2 * halfX), (hh - 1.55 * pad) / (2 * halfY));
+  const project = (X: number, Y: number, Z: number): Point2 => [
     w / 2 + scale * (ca * X + sa * Y),
     hh / 2 + scale * ((sa * X - ca * Y) * se - ce * (Z - top / 2)),
   ];
-  const depth = ([X, Y, Z]) => (sa * X - ca * Y) * ce + Z * se;
-  function line(A, B) {
+  const depth = ([X, Y, Z]: Point3) => (sa * X - ca * Y) * ce + Z * se;
+  function line(A: Point2, B: Point2) {
     g.beginPath();
     g.moveTo(...A);
     g.lineTo(...B);
     g.stroke();
   }
-  function board(path, pos, shade, shadow = false) {
+  function board(path: Path2D, pos: Placement, shade?: string, shadow = false) {
     const reverse = depth(pos(0, 0, 0)) > depth(pos(0, 0, 18));
-    const pt = (i, j, l) => {
+    const pt = (i: number, j: number, l: number) => {
       const q = pos(i, j, l);
       if (shadow) q[2] = -6;
       return project(...q);
@@ -161,17 +178,15 @@ export function draw(canvas, shape, [az, el], amount) {
       if (shadow) return;
     }
   }
-  const deckPos = (X, Y, l) => [X, Y, top - 18 + l];
-  const railPos = (X, Z, l) => [X, railY + slide - 9 + l, Z];
-  const supportPos = (s) => (Z, Y, l) => [
-    s + Math.sign(s) * out + l - 9,
-    Y - slide,
-    Z,
-  ];
+  const deckPos: Placement = (X, Y, l) => [X, Y, top - 18 + l];
+  const railPos: Placement = (X, Z, l) => [X, railY + slide - 9 + l, Z];
+  const supportPos =
+    (s: number): Placement =>
+    (Z, Y, l) => [s + Math.sign(s) * out + l - 9, Y - slide, Z];
   g.save();
-  g.filter = "blur(" + Math.max(3, Math.round(14 * scale * ratio)) + "px)";
-  board(deck, deckPos, null, true);
-  for (const s of supports) board(s ? leg : center, supportPos(s), null, true);
+  g.filter = `blur(${Math.max(3, Math.round(14 * scale * ratio))}px)`;
+  board(deck, deckPos, undefined, true);
+  for (const s of supports) board(s ? leg : center, supportPos(s), undefined, true);
   g.restore();
   g.save();
   g.setLineDash([4, 4]);
@@ -179,14 +194,8 @@ export function draw(canvas, shape, [az, el], amount) {
   if (k > 0)
     for (const s of supports) {
       for (const y of [y1, y2])
-        line(
-          project(s, y + tab / 2, top - 18),
-          project(...supportPos(s)(h, y + tab / 2, 9)),
-        );
-      line(
-        project(...railPos(s, h / 2, 9)),
-        project(...supportPos(s)(h / 2, railY, 9)),
-      );
+        line(project(s, y + tab / 2, top - 18), project(...supportPos(s)(h, y + tab / 2, 9)));
+      line(project(...railPos(s, h / 2, 9)), project(...supportPos(s)(h / 2, railY, 9)));
     }
   g.restore();
   const back = () => board(rail, railPos, "#67300549");
@@ -195,14 +204,11 @@ export function draw(canvas, shape, [az, el], amount) {
     board(s ? leg : center, supportPos(s), "#813c1129");
   if (ca < 0) back();
   board(deck, deckPos);
-  function dim(A, B, text, delta) {
+  function dim(A: Point2, B: Point2, text: string, delta: number) {
     const dx = B[0] - A[0],
       dy = B[1] - A[1],
       len = Math.hypot(dx, dy);
-    const offset = (pt) => [
-      pt[0] + (delta * dy) / len,
-      pt[1] - (delta * dx) / len,
-    ];
+    const offset = (pt: Point2): Point2 => [pt[0] + (delta * dy) / len, pt[1] - (delta * dx) / len];
     if (len < (w < 480 ? 36 : 62)) return;
     const P = offset(A),
       Q = offset(B);
@@ -215,7 +221,7 @@ export function draw(canvas, shape, [az, el], amount) {
     g.save();
     g.translate((P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2);
     g.rotate(Math.atan(dy / dx));
-    g.font = "500 " + clamp(w * 0.021, 10, 14) + "px 'FK Plex', monospace";
+    g.font = `500 ${clamp(w * 0.021, 10, 14)}px 'FK Plex', monospace`;
     g.textAlign = "center";
     g.textBaseline = "middle";
     const width = g.measureText(text).width + 11;
@@ -228,16 +234,6 @@ export function draw(canvas, shape, [az, el], amount) {
   const side = ca < 0 ? -1 : 1,
     end = sa < 0 ? -1 : 1;
   const rear = project(end * a, side * b, top);
-  dim(
-    project(-end * a, side * b, top),
-    rear,
-    2 * a + " mm",
-    side * end * pad * 0.67,
-  );
-  dim(
-    rear,
-    project(end * a, -side * b, top),
-    2 * b + " mm",
-    side * end * pad * 0.67,
-  );
+  dim(project(-end * a, side * b, top), rear, `${2 * a} mm`, side * end * pad * 0.67);
+  dim(rear, project(end * a, -side * b, top), `${2 * b} mm`, side * end * pad * 0.67);
 }

@@ -170,7 +170,7 @@ html:has(.fk-info[open]) {
   align-items: center;
   justify-content: center;
   font:
-    500 12px/1 "FK Plex",
+    500 12px / 1 "FK Plex",
     monospace;
   color: var(--blue);
   border: 1px solid #98b8fc;
@@ -211,7 +211,7 @@ html:has(.fk-info[open]) {
 .fk-manual dialog .fk-step-actions {
   padding-bottom: 8px;
 }
-@container (max-width:560px) {
+@container (max-width: 560px) {
   .fk-index button span {
     display: none;
   }
@@ -232,7 +232,7 @@ html:has(.fk-info[open]) {
     font-size: 10px;
   }
 }
-@container (max-width:405px) {
+@container (max-width: 405px) {
   .fk-index button {
     padding: 0 7px;
   }
@@ -265,7 +265,7 @@ html:has(.fk-info[open]) {
     display: none;
   }
 }
-@container (max-width:310px) {
+@container (max-width: 310px) {
   .fk-index button {
     padding: 0 5px;
   }

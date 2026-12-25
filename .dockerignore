@@ -11,4 +11,6 @@
 dist
 site
 out
+# The landing page is a static site, not part of the CLI and MCP image.
+apps/landing
 docs
