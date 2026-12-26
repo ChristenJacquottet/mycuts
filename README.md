@@ -44,8 +44,7 @@ node apps/cli/src/main.ts view out/my-riser
 ```
 
 Replace `17.6` with the thickness you measure on your own sheet, and `6.35` with your bit. The last
-command opens the viewer and runs until you press Ctrl+C. `mycuts` is not on npm or PyPI yet, so run
-it from this folder.
+command opens the viewer and runs until you press Ctrl+C. Run all of them from this folder.
 
 ## Use it from Claude Code or Codex
 
