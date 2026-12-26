@@ -1,5 +1,11 @@
-"""Builds the static showcase: an interactive viewer over real exported packages, their ZIPs, and
-the JSON Schemas.
+"""Builds the static site: the landing page, the kit explorer over real exported packages, their
+ZIPs, and the JSON Schemas.
+
+    index.html   landing page, compiled from apps/landing
+    kits/        kit explorer
+    samples/     exported packages the explorer reads
+    downloads/   the same packages as ZIPs
+    schemas/     JSON Schemas
 
 Every sample goes through the same `mycuts` commands a user runs, so its build key, checks, and
 files are the ones a local build gives. The page only wraps those packages; it never edits them.
@@ -12,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -25,6 +32,7 @@ from fabrication.export.viewer import render_viewer_html
 
 REPO = Path(__file__).resolve().parents[1]
 CLI = REPO / "apps" / "cli" / "src" / "main.ts"
+LANDING = REPO / "apps" / "landing"
 SCHEMAS_DIR = REPO / "packages" / "design-schema" / "schemas"
 SOCIAL_IMAGE = REPO / "docs" / "assets" / "og-preview.png"
 BASE_URL = "https://christenjacquottet.github.io/mycuts"
@@ -68,6 +76,24 @@ def run_cli(*args: str) -> dict[str, Any]:
     if done.returncode != 0:
         raise RuntimeError(f"mycuts {args[0]} failed: {done.stderr.strip()}")
     return json.loads(done.stdout)
+
+
+def _build_landing(out_dir: Path, base_url: str) -> None:
+    done = subprocess.run(
+        ["node", str(LANDING / "node_modules" / "vite" / "bin" / "vite.js"), "build"]
+        + ["--outDir", str(out_dir), "--emptyOutDir", "false"],
+        cwd=LANDING,
+        env={**os.environ, "VITE_SITE_URL": base_url},
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=300,
+        check=False,
+    )
+    if done.returncode != 0:
+        raise RuntimeError(
+            f"The landing page did not build. Run `just setup` first. {done.stderr.strip()}"
+        )
 
 
 def _build_sample(sample: dict[str, Any], work: Path, out_dir: Path) -> dict[str, Any]:
@@ -160,7 +186,7 @@ def _head(base_url: str) -> str:
         ("property", "og:type", "website"),
         ("property", "og:title", title),
         ("property", "og:description", text),
-        ("property", "og:url", f"{base_url}/"),
+        ("property", "og:url", f"{base_url}/kits/"),
         ("property", "og:image", image),
         ("property", "og:image:width", "1280"),
         ("property", "og:image:height", "640"),
@@ -194,7 +220,7 @@ def _schemas_page(paths: list[Path]) -> str:
 </style>
 </head>
 <body>
-<p><a href="../">Back to the viewer</a></p>
+<p><a href="../kits/">Back to the viewer</a></p>
 <h1>JSON Schemas</h1>
 <p>The TypeScript and Python code share these {len(paths)} files.</p>
 <ul>
@@ -219,27 +245,31 @@ def _prepare_output(out_dir: Path) -> None:
 
 
 def build_site(out_dir: Path, base_url: str = BASE_URL) -> dict[str, Any]:
-    out_dir = out_dir.resolve()
+    out_dir, base_url = out_dir.resolve(), base_url.rstrip("/")
     _prepare_output(out_dir)
     with (
         tempfile.TemporaryDirectory(prefix="mycuts-pages-") as work,
-        ThreadPoolExecutor(len(SAMPLES)) as pool,
+        ThreadPoolExecutor(len(SAMPLES) + 1) as pool,
     ):
+        landing = pool.submit(_build_landing, out_dir, base_url)
         samples = list(
             pool.map(lambda s: _build_sample(s, Path(work), out_dir), SAMPLES)
         )
+        landing.result()
 
     first = out_dir / "samples" / samples[0]["slug"] / "resolved-design.json"
     links = [
+        {"text": "Home", "href": "../"},
         {"text": "GitHub", "href": REPO_URL},
-        {"text": "Schemas", "href": "./schemas/"},
+        {"text": "Schemas", "href": "../schemas/"},
     ]
     page = render_viewer_html(
         json.loads(first.read_text(encoding="utf-8")),
-        showcase={"samples": samples, "links": links},
-        head=_head(base_url.rstrip("/")),
+        showcase={"samples": samples, "links": links, "root": "../"},
+        head=_head(base_url),
     )
-    (out_dir / "index.html").write_text(page, encoding="utf-8", newline="\n")
+    (out_dir / "kits").mkdir()
+    (out_dir / "kits" / "index.html").write_text(page, encoding="utf-8", newline="\n")
 
     schemas = sorted(SCHEMAS_DIR.glob("*.schema.json"))
     (out_dir / "schemas").mkdir()
@@ -248,8 +278,9 @@ def build_site(out_dir: Path, base_url: str = BASE_URL) -> dict[str, Any]:
     (out_dir / "schemas" / "index.html").write_text(
         _schemas_page(schemas), encoding="utf-8", newline="\n"
     )
-    (out_dir / "assets").mkdir()
+    (out_dir / "assets").mkdir(exist_ok=True)
     shutil.copyfile(SOCIAL_IMAGE, out_dir / "assets" / SOCIAL_IMAGE.name)
+    _refuse_local_paths(out_dir)
     return {"outDir": str(out_dir), "samples": samples, "schemas": len(schemas)}
 
 

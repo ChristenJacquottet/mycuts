@@ -1,0 +1,314 @@
+.furniture .fk-cost-link {
+  margin-top: 12px;
+  color: var(--blue);
+  font-weight: 590;
+  font-size: 15px;
+}
+.furniture .fk-cost-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.furniture .fk-third-party {
+  font-size: 13px;
+  margin-top: 18px;
+  color: var(--mid);
+  letter-spacing: -0.01em;
+}
+.furniture .fk-third-party a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.fk-end {
+  --print: #1645dc;
+  background: var(--print);
+  color: #fff;
+}
+.fk-directory {
+  display: grid;
+  grid-template-columns: 1.4fr 0.85fr 0.85fr 1.12fr;
+  align-items: start;
+  gap: 4%;
+  padding: clamp(50px, 5vw, 82px) 0 clamp(34px, 4vw, 62px);
+}
+.furniture .fk-end .fk-brand {
+  font-size: clamp(38px, 3.6vw, 57px);
+  gap: 11px;
+  line-height: 1;
+}
+.furniture .fk-end .fk-brand svg {
+  width: 1.05em;
+  color: white;
+}
+.furniture .fk-end p {
+  max-width: 260px;
+  margin: 18px 0 0;
+  font-size: 16px;
+  color: #e0ecff;
+}
+.fk-links {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 2px;
+}
+.fk-links .fk-mono {
+  color: #c6dbff;
+  margin-bottom: 14px;
+  letter-spacing: 0.09em;
+}
+.fk-links a,
+.fk-colophon a {
+  min-height: 33px;
+  gap: 5px;
+}
+.fk-links a svg,
+.fk-colophon a svg {
+  width: 14px;
+}
+.fk-blueprint {
+  align-self: center;
+  position: relative;
+  background:
+    linear-gradient(90deg, #fff2 1px, transparent 1px), linear-gradient(#fff2 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse 68% 70%, black 66%, transparent 94%);
+}
+.fk-blueprint svg {
+  display: block;
+  width: 100%;
+}
+.fk-blueprint svg path[fill]:not([fill="none"]) {
+  fill: var(--print);
+}
+.fk-blueprint svg path[stroke]:not([stroke="none"]) {
+  stroke: #fff;
+  stroke-width: 2.5px;
+}
+.fk-colophon {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  color: #e3edff;
+  font-size: 13px;
+  font-weight: 440;
+  padding: 21px 0;
+}
+.fk-colophon a:last-child {
+  margin-left: auto;
+  font-weight: 570;
+  color: white;
+}
+.fk-ruler {
+  height: 17px;
+  border-top: 1px solid #ffffff90;
+  background:
+    repeating-linear-gradient(90deg, #ffffffa6 0 1px, transparent 1px 50px),
+    repeating-linear-gradient(90deg, #ffffff82 0 1px, transparent 1px 10px) left top / 100% 8px
+    no-repeat;
+}
+.furniture .fk-end a:hover:not(:disabled) {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.fk-end a:focus-visible {
+  outline-color: white;
+}
+.fk-info {
+  border: 1px solid var(--line);
+  color: var(--ink);
+  padding: 0;
+  border-radius: 9px;
+  background: #fff;
+  max-height: 92dvh;
+  width: min(94vw, 610px);
+  box-shadow: 0 24px 100px #09275442;
+}
+.fk-info::backdrop {
+  background: #081f42b0;
+  backdrop-filter: blur(7px);
+}
+.fk-info-body {
+  padding: 0 clamp(19px, 3vw, 38px) 32px;
+}
+.fk-info-head,
+.fk-fee > div,
+.fk-shell > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.fk-info-head {
+  padding: 18px 0 15px;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+  position: sticky;
+  top: 0;
+}
+.furniture .fk-info-head .fk-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 24px;
+}
+.fk-info-head .fk-brand svg {
+  width: 27px;
+}
+.fk-info-head button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.fk-info h2 {
+  margin: 26px 0 12px;
+  font-size: clamp(31px, 4.4vw, 45px);
+  letter-spacing: -0.065em;
+}
+.fk-info h3 {
+  font-size: 23px;
+  letter-spacing: -0.04em;
+  margin: 24px 0 8px;
+}
+.fk-info p {
+  font-size: 16px;
+  letter-spacing: -0.012em;
+}
+.fk-info .fk-example {
+  font-size: 14px;
+  margin: 14px 0;
+  letter-spacing: 0;
+}
+.fk-info .fk-estimate {
+  background: var(--paper);
+  color: var(--blue);
+  padding: 12px;
+  margin: 20px 0 4px;
+}
+.fk-fee {
+  padding: 19px 0;
+  border-bottom: 1px solid var(--line);
+}
+.fk-fee h3 {
+  font-size: 20px;
+  margin: 0;
+}
+.fk-fee strong {
+  color: var(--blue);
+  font-weight: 600;
+  font-size: 15px;
+  text-align: right;
+}
+.fk-info .fk-fee p {
+  font-size: 15px;
+  margin: 10px 0 9px;
+}
+.fk-fee button,
+.fk-info a {
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 620;
+}
+.fk-fee button:hover,
+.fk-info a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.fk-shell {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  margin: 14px 0;
+  padding: 8px 15px 15px;
+}
+.fk-shell .fk-mono {
+  color: var(--mid);
+}
+.fk-shell button {
+  font-size: 13px;
+  color: var(--blue);
+  min-height: 34px;
+  gap: 5px;
+}
+.fk-shell code {
+  display: block;
+  user-select: all;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    500 13px / 1.7 "FK Plex",
+    monospace;
+  letter-spacing: -0.02em;
+  margin-top: 6px;
+}
+.fk-agents {
+  display: flex;
+  gap: 6px;
+  margin-top: 14px;
+}
+.fk-agents button {
+  font-size: 14px;
+  min-height: 36px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  padding: 0 13px;
+}
+.fk-agents button[aria-pressed="true"] {
+  background: var(--blue);
+  color: #fff;
+  border-color: var(--blue);
+}
+.fk-agents button[aria-pressed="true"]:hover:not(:disabled) {
+  color: white;
+}
+@media (max-width: 899px) {
+  .fk-directory {
+    grid-template-columns: 1.4fr 1fr 1fr;
+    gap: 6%;
+  }
+  .fk-blueprint {
+    display: none;
+  }
+  .fk-colophon {
+    gap: 14px;
+  }
+}
+@media (max-width: 620px) {
+  .fk-directory {
+    grid-template-columns: 1fr 1fr;
+    gap: 30px 20px;
+    padding: 38px 0 32px;
+  }
+  .fk-signature {
+    grid-column: 1 / -1;
+  }
+  .fk-links a {
+    font-size: 14px;
+    min-height: 36px;
+  }
+  .fk-links .fk-mono {
+    margin-bottom: 8px;
+  }
+  .fk-colophon {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 15px 0;
+    gap: 1px 12px;
+  }
+  .fk-colophon a {
+    justify-self: start;
+    font-size: 12px;
+  }
+  .fk-colophon a:last-child {
+    grid-area: 1 / 2;
+    margin: 0;
+  }
+  .fk-fee > div {
+    flex-wrap: wrap;
+    gap: 4px 14px;
+  }
+  .fk-info p {
+    font-size: 15px;
+  }
+}

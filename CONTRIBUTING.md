@@ -6,6 +6,7 @@ Thank you for contributing to **mycuts**.
 
 - **TypeScript (`packages/`, `apps/`)** owns domain commands, catalog loading, canonical JSON Schema contracts, local project persistence, CLI, and the stdio MCP server.
 - **Python (`services/cad-engine/`)** owns parametric CAD resolution, `build123d` / OpenCascade B-rep geometry, DXF/STEP/GLB/SVG export, sheet nesting estimates, and independent round-trip verification.
+- **The landing page (`apps/landing`)** is a static React page. It previews a kit and never generates fabrication files (ADR-024).
 - **Canonical schemas (`packages/design-schema/schemas/`)** define the shared contract between TypeScript and Python.
 
 Read [AGENTS.md](AGENTS.md), [SPEC.md](SPEC.md), and [docs/adr/README.md](docs/adr/README.md) before making architectural changes.

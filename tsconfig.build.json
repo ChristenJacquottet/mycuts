@@ -10,5 +10,5 @@
     "outDir": "./dist"
   },
   "include": ["apps/*/src/**/*.ts", "packages/**/src/**/*.ts", "packages/**/generated/**/*.ts"],
-  "exclude": ["**/node_modules", "**/tests", "**/dist"]
+  "exclude": ["apps/landing", "**/node_modules", "**/tests", "**/dist"]
 }

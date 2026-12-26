@@ -117,8 +117,9 @@ def build_part_map(resolved: dict[str, Any]) -> dict[str, Any]:
 def render_viewer_html(
     resolved: dict[str, Any], *, showcase: dict[str, Any] | None = None, head: str = ""
 ) -> str:
-    """Fills `viewer.html`. With `showcase`, the page offers several exported packages under
-    `samples/` instead of the one it sits in. `head` is trusted markup from the site builder."""
+    """Fills `viewer.html`. With `showcase`, the page offers several exported packages, from
+    `samples/` and `downloads/` under its `root`, instead of the one it sits in. `head` is
+    trusted markup from the site builder."""
     template = resolved["template"]
     qualification = resolved["qualification"]
     label = f"{template['id']}@{template['version']}"

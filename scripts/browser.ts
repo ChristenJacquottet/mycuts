@@ -12,16 +12,19 @@ const TYPES: Record<string, string> = {
   ".json": "application/json",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".woff2": "font/woff2",
 };
 
-/** Serves a folder under /mycuts/, as GitHub Pages does. */
-export async function serve(folder: string) {
+/** Serves a folder under /mycuts/, as GitHub Pages does, or under another prefix. */
+export async function serve(folder: string, prefix = "/mycuts/") {
   const root = resolve(folder);
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url ?? "/", "http://localhost").pathname);
-    let file = resolve(root, `.${path.replace(/^\/mycuts/, "")}`);
+    let file = resolve(root, `.${path.slice(prefix.length - 1)}`);
     if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
-    if (!path.startsWith("/mycuts/") || !file.startsWith(root) || !existsSync(file)) {
+    if (!path.startsWith(prefix) || !file.startsWith(root) || !existsSync(file)) {
       res.writeHead(404).end();
       return;
     }
@@ -29,7 +32,7 @@ export async function serve(folder: string) {
     res.end(readFileSync(file));
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mycuts/`;
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}${prefix}`;
   return { url, close: () => server.close() };
 }
 
@@ -70,7 +73,8 @@ export async function launch(flags: string[]) {
   };
 }
 
-/** Opens a tab. `problems` collects page errors, failed requests, and requests to other sites. */
+/** Opens a tab. `problems` collects page and console errors, failed requests, and requests to
+ * other sites. */
 export async function openPage(port: string, home: string) {
   const opened = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" });
   const target = (await opened.json()) as { webSocketDebuggerUrl: string };
@@ -85,6 +89,8 @@ export async function openPage(port: string, home: string) {
     if (message.id) waiting.get(message.id)?.(message);
     const { method, params } = message;
     if (method === "Runtime.exceptionThrown") problems.push(params.exceptionDetails.text);
+    if (method === "Runtime.consoleAPICalled" && params.type === "error")
+      problems.push(`console: ${params.args[0]?.value ?? params.args[0]?.description}`);
     if (method === "Network.responseReceived" && params.response.status >= 400)
       problems.push(`${params.response.status} ${params.response.url}`);
     if (method === "Network.requestWillBeSent" && !/^(data|blob|about):/.test(params.request.url)) {

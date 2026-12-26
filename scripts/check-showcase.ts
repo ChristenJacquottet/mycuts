@@ -1,4 +1,4 @@
-// Opens the built showcase in real Chrome at desktop and phone sizes, with and without WebGL,
+// Opens the kit explorer of the built site in real Chrome at desktop and phone sizes, with and without WebGL,
 // and checks what a visitor would notice.
 //
 //   node scripts/check-showcase.ts site [--shots <dir>]
@@ -22,10 +22,11 @@ const SCREENS = [
   { name: "phone-sideways", width: 844, height: 390, touch: true },
 ];
 const site = await serve(folder);
+const explorer = `${site.url}kits/`;
 
 async function check(port: string, screen: (typeof SCREENS)[number], webgl: boolean) {
   const label = `${screen.name}${webgl ? "" : ", no WebGL"}`;
-  const page = await openPage(port, site.url);
+  const page = await openPage(port, explorer);
   const wrong = page.problems;
   const expect = (ok: boolean, what: string) => ok || wrong.push(what);
   const shoot = async (name: string) => {
@@ -57,7 +58,7 @@ async function check(port: string, screen: (typeof SCREENS)[number], webgl: bool
     await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   }
   const started = Date.now();
-  await page.send("Page.navigate", { url: site.url });
+  await page.send("Page.navigate", { url: explorer });
   await sleep(100);
   const renderer = await page.run(READY);
   const seconds = (Date.now() - started) / 1000;

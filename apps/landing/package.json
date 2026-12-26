@@ -1,0 +1,23 @@
+{
+  "name": "@mycuts/landing",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Static landing page: describe a monitor riser, see its parts and flat pack, and take the plans.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@phosphor-icons/react": "2.1.10",
+    "pdf-lib": "1.17.1",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
+    "vite": "8.3.5"
+  }
+}

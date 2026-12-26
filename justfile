@@ -24,6 +24,7 @@ setup:
 check:
     pnpm exec biome check .
     pnpm exec tsc -p tsconfig.json
+    pnpm exec tsc -p apps/landing
     node scripts/generate-contracts.ts --check
     cd {{engine}} && .venv/bin/ruff format --check src tests && .venv/bin/ruff check src tests && .venv/bin/mypy
     pnpm exec vitest run
@@ -34,6 +35,7 @@ check:
 check:
     pnpm exec biome check .
     pnpm exec tsc -p tsconfig.json
+    pnpm exec tsc -p apps/landing
     node scripts/generate-contracts.ts --check
     Set-Location -ErrorAction Stop {{engine}}; .\.venv\Scripts\ruff.exe format --check src tests
     Set-Location -ErrorAction Stop {{engine}}; .\.venv\Scripts\ruff.exe check src tests
@@ -98,12 +100,19 @@ shop-bundle: build-reference
     Copy-Item -ErrorAction Stop docs/operations/p0-03-shop-review.md out/shop-review/REVIEW-REQUEST.md
     @Write-Output "Bundle ready: out/shop-review. Sending it needs the founder's authorization (SPEC §29.1)."
 
-# Build the static showcase into site/ from three real CLI builds. Deploy that folder anywhere.
+# Work on the landing page with live reload. The kit explorer and ZIPs need `just showcase`.
+landing:
+    pnpm --filter @mycuts/landing dev
+
+# Build the static site into site/: the landing page, and the kit explorer from three real CLI
+# builds. Deploy that folder anywhere.
 showcase:
     {{py}} scripts/build_pages_site.py --out site
 
-# Open the built showcase in Chrome at desktop and phone sizes, with and without WebGL.
+# Open the built site in Chrome at desktop and phone sizes: the landing page, then the kit explorer
+# with and without WebGL.
 showcase-check:
+    node scripts/check-landing.ts site
     node scripts/check-showcase.ts site
 
 # Recapture the README pictures, hero GIF, and link-preview card from the built showcase.

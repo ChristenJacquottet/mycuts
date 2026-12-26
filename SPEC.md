@@ -2146,7 +2146,7 @@ Phase 1 produces per-part STEP, per-part DXF, a preview GLB, `manifest.json`, `d
 
 **Deliberately not built in Phase 1**
 
-Accounts, hosted persistence, queues, job supervisors, the web workspace, the agent harness, RFQs, quotes, orders, operator tooling, payment adapters, supplier-specific nesting, and remote MCP transport. ADR-023 later added suggested nested sheet files for makers.
+Accounts, hosted persistence, queues, job supervisors, the web workspace, the agent harness, RFQs, quotes, orders, operator tooling, payment adapters, supplier-specific nesting, and remote MCP transport. ADR-023 later added suggested nested sheet files for makers, and ADR-024 a static landing page in `apps/landing`.
 
 ### 29.3 Slice and verification convention
 
