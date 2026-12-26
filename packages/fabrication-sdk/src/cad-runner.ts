@@ -128,7 +128,7 @@ export class LocalCadCompiler implements CadCompiler {
           ? `The CAD engine's Python was not found at ${this.python}. Run \`mycuts setup\` (or \`just setup\`, or set MYCUTS_PYTHON).`
           : existsSync(this.engineDir)
             ? "The CAD engine is not set up yet. Run `mycuts setup` (or `just setup`)."
-            : "The Python CAD engine is not part of this install and `mycuts-cad` is not on PATH. It is not on PyPI yet: clone the mycuts repository and run `just setup` there.";
+            : "The Python CAD engine is not part of this install and `mycuts-cad` is not on PATH. Install it with `uv tool install --python 3.12 mycuts`, or clone the mycuts repository and run `just setup` there.";
         fail(
           new DomainError(
             "COMPILER_UNAVAILABLE",
